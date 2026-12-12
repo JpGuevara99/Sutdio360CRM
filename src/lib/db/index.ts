@@ -58,33 +58,28 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   updateMaterial: ["collection:materials"],
   deleteMaterial: ["collection:materials"],
   deleteAllMaterials: ["collection:materials"],
-  createQuote: ["collection:quotes", "quotes:projects:*"],
-  setQuoteCosts: ["collection:quotes", "quotes:projects:*"],
-  updateQuote: ["collection:quotes", "quotes:projects:*"],
+  createQuote: ["collection:quotes"],
+  setQuoteCosts: ["collection:quotes"],
+  updateQuote: ["collection:quotes"],
   deleteQuote: [
     "collection:quotes",
     "collection:quoteLines",
-    "quotes:projects:*",
   ],
   addQuoteLines: [
     "collection:quotes",
     "collection:quoteLines",
-    "quotes:projects:*",
   ],
   updateQuoteLine: [
     "collection:quotes",
     "collection:quoteLines",
-    "quotes:projects:*",
   ],
   deleteQuoteLine: [
     "collection:quotes",
     "collection:quoteLines",
-    "quotes:projects:*",
   ],
   cloneQuoteToProject: [
     "collection:quotes",
     "collection:quoteLines",
-    "quotes:projects:*",
   ],
   // These writes affect only documents that are not cached here.
   upsertStaffUser: [],

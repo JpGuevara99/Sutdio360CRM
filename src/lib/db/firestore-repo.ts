@@ -1,4 +1,8 @@
-import { FieldValue, type DocumentData } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  type DocumentData,
+  type QueryDocumentSnapshot,
+} from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { createId, stripUndefined, toDate } from "@/lib/db/serialize";
 import type {
@@ -71,6 +75,34 @@ async function readCollection(name: string): Promise<CachedDoc[]> {
     const snap = await getAdminDb().collection(name).get();
     return snap.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
   });
+}
+
+/** Trocea una lista para consultas `in` (máximo 30 valores por consulta). */
+function chunk<T>(items: T[], size = 30): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/**
+ * Lee documentos concretos por id (una lectura por id), en vez de la colección
+ * entera. Los ids que no existen se omiten.
+ */
+async function readDocsByIds(name: string, ids: string[]): Promise<CachedDoc[]> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return [];
+  const db = getAdminDb();
+  const snaps = await Promise.all(
+    chunk(unique, 100).map((part) =>
+      db.getAll(...part.map((id) => db.collection(name).doc(id))),
+    ),
+  );
+  return snaps
+    .flat()
+    .filter((snap) => snap.exists)
+    .map((snap) => ({ id: snap.id, data: snap.data()! }));
 }
 
 function normalizeClientCode(code: string): string {
@@ -887,15 +919,23 @@ export async function listProjectsByClientId(
 }
 
 export async function listTrashedProjects(): Promise<TrashedProject[]> {
-  const [projectDocs, clientDocs] = await Promise.all([
-    readCollection("projects"),
-    readCollection("clients"),
-  ]);
+  // Solo los proyectos en la papelera (`!= null` excluye los que no tienen el
+  // campo) y sus clientes por id, en vez de ambas colecciones completas.
+  const projects = await cachedRead("query:trash:projects", async () => {
+    const snap = await getAdminDb()
+      .collection("projects")
+      .where("deletedAt", "!=", null)
+      .get();
+    return snap.docs.map((d) => mapProject(d.id, d.data()));
+  });
+  const clientDocs = await readDocsByIds(
+    "clients",
+    projects.map((p) => p.clientId),
+  );
   const clientsById = new Map(
     clientDocs.map((d) => [d.id, mapClient(d.id, d.data)]),
   );
-  return projectDocs
-    .map((d) => mapProject(d.id, d.data))
+  return projects
     .filter((p) => Boolean(p.deletedAt))
     .sort(
       (a, b) => (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0),
@@ -907,13 +947,28 @@ export async function listTrashedProjects(): Promise<TrashedProject[]> {
 }
 
 export async function listTrashedClients(): Promise<TrashedClient[]> {
-  const [clientDocs, projectDocs] = await Promise.all([
-    readCollection("clients"),
-    readCollection("projects"),
-  ]);
-  const projects = projectDocs.map((d) => mapProject(d.id, d.data));
-  return clientDocs
-    .map((d) => mapClient(d.id, d.data))
+  // Clientes en la papelera y solo los proyectos de esos clientes.
+  const { clients, projects } = await cachedRead(
+    "query:trash:clients",
+    async () => {
+      const db = getAdminDb();
+      const clientSnap = await db
+        .collection("clients")
+        .where("deletedAt", "!=", null)
+        .get();
+      const clients = clientSnap.docs.map((d) => mapClient(d.id, d.data()));
+      const projectSnaps = await Promise.all(
+        chunk(clients.map((c) => c.id)).map((ids) =>
+          db.collection("projects").where("clientId", "in", ids).get(),
+        ),
+      );
+      const projects = projectSnaps.flatMap((snap) =>
+        snap.docs.map((d) => mapProject(d.id, d.data())),
+      );
+      return { clients, projects };
+    },
+  );
+  return clients
     .filter((c) => Boolean(c.deletedAt))
     .sort(
       (a, b) => (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0),
@@ -1186,21 +1241,31 @@ export async function countVisitsBetween(
   start: Date,
   end: Date,
 ): Promise<number> {
-  // Reutiliza la colección cacheada: el dashboard ya la leyó para el tablero.
-  const docs = await readCollection("visits");
-  return docs.filter((doc) => {
-    const at = toDate(doc.data.scheduledAt).getTime();
-    return at >= start.getTime() && at <= end.getTime();
-  }).length;
+  // Solo las visitas del rango (el dashboard pide las de hoy).
+  return cachedRead(
+    `query:visits:between:${start.toISOString()}:${end.toISOString()}`,
+    async () => {
+      const snap = await getAdminDb()
+        .collection("visits")
+        .where("scheduledAt", ">=", start)
+        .where("scheduledAt", "<=", end)
+        .get();
+      return snap.size;
+    },
+  );
 }
 
 export async function countProjectsByStatus(
   status: ProjectStatus,
 ): Promise<number> {
-  const docs = await readCollection("projects");
-  return docs.filter(
-    (doc) => doc.data.status === status && !doc.data.deletedAt,
-  ).length;
+  return cachedRead(`query:projects:status:${status}`, async () => {
+    const snap = await getAdminDb()
+      .collection("projects")
+      .where("status", "==", status)
+      .get();
+    // deletedAt puede faltar en documentos antiguos: se filtra aquí.
+    return snap.docs.filter((doc) => !doc.data().deletedAt).length;
+  });
 }
 
 export async function listPendingDriveProjects(): Promise<Project[]> {
@@ -1925,18 +1990,11 @@ export async function listQuotesByProjectIds(
   const uniqueIds = [...new Set(projectIds)].sort();
   if (uniqueIds.length === 0) return [];
 
-  return cachedRead(`quotes:projects:${uniqueIds.join(",")}`, async () => {
+  return cachedRead(`query:quotes:projects:${uniqueIds.join(",")}`, async () => {
     const db = getAdminDb();
     const snaps = await Promise.all(
-      Array.from({ length: Math.ceil(uniqueIds.length / 30) }, (_, index) =>
-        db
-          .collection("quotes")
-          .where(
-            "projectId",
-            "in",
-            uniqueIds.slice(index * 30, (index + 1) * 30),
-          )
-          .get(),
+      chunk(uniqueIds).map((ids) =>
+        db.collection("quotes").where("projectId", "in", ids).get(),
       ),
     );
     return snaps.flatMap((snap) =>
@@ -1948,38 +2006,56 @@ export async function listQuotesByProjectIds(
 export async function listRecentQuotes(
   limit = 50,
 ): Promise<QuoteWithProject[]> {
-  // Todo se resuelve sobre las colecciones cacheadas: sin consultas por
-  // cotización (antes eran ~5 lecturas extra por cada una).
-  const [quoteDocs, projectDocs, clientDocs] = await Promise.all([
-    readCollection("quotes"),
-    readCollection("projects"),
-    readCollection("clients"),
-  ]);
+  return cachedRead(`query:quotes:recent:${limit}`, async () => {
+    // Pagina por updatedAt desc y lee solo los proyectos y clientes de esas
+    // cotizaciones, en vez de las tres colecciones completas. Las cotizaciones
+    // de proyectos borrados se saltan y se pide la página siguiente.
+    const db = getAdminDb();
+    const projectsById = new Map<string, Project | null>();
+    const clientsById = new Map<string, Client | null>();
+    const result: QuoteWithProject[] = [];
+    let cursor: QueryDocumentSnapshot | undefined;
 
-  const quotes = quoteDocs
-    .map((d) => mapQuote(d.id, d.data))
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-    .slice(0, limit);
+    while (result.length < limit) {
+      let query = db
+        .collection("quotes")
+        .orderBy("updatedAt", "desc")
+        .limit(limit);
+      if (cursor) query = query.startAfter(cursor);
+      const snap = await query.get();
+      if (snap.empty) break;
+      cursor = snap.docs[snap.docs.length - 1];
 
-  const projectsById = new Map<string, Project>();
-  for (const doc of projectDocs) {
-    const project = mapProject(doc.id, doc.data);
-    if (project.deletedAt) continue;
-    projectsById.set(project.id, project);
-  }
-  const clientsById = new Map<string, Client>(
-    clientDocs.map((doc) => [doc.id, mapClient(doc.id, doc.data)]),
-  );
+      const quotes = snap.docs.map((d) => mapQuote(d.id, d.data()));
+      const missingProjects = quotes
+        .map((q) => q.projectId)
+        .filter((id) => !projectsById.has(id));
+      for (const id of missingProjects) projectsById.set(id, null);
+      for (const doc of await readDocsByIds("projects", missingProjects)) {
+        const project = mapProject(doc.id, doc.data);
+        projectsById.set(project.id, project.deletedAt ? null : project);
+      }
 
-  const result: QuoteWithProject[] = [];
-  for (const quote of quotes) {
-    const project = projectsById.get(quote.projectId);
-    if (!project) continue;
-    const client = clientsById.get(project.clientId);
-    if (!client) continue;
-    result.push({ ...quote, project, client });
-  }
-  return result;
+      const missingClients = [...projectsById.values()]
+        .flatMap((p) => (p ? [p.clientId] : []))
+        .filter((id) => !clientsById.has(id));
+      for (const id of missingClients) clientsById.set(id, null);
+      for (const doc of await readDocsByIds("clients", missingClients)) {
+        clientsById.set(doc.id, mapClient(doc.id, doc.data));
+      }
+
+      for (const quote of quotes) {
+        if (result.length >= limit) break;
+        const project = projectsById.get(quote.projectId);
+        if (!project) continue;
+        const client = clientsById.get(project.clientId);
+        if (!client) continue;
+        result.push({ ...quote, project, client });
+      }
+      if (snap.size < limit) break;
+    }
+    return result;
+  });
 }
 
 /** Líneas de un conjunto acotado de cotizaciones (evita leer la colección). */
@@ -2002,6 +2078,22 @@ export async function listQuoteLinesByQuoteIds(
   return snaps.flatMap((snap) =>
     snap.docs.map((d) => mapQuoteLine(d.id, d.data())),
   );
+}
+
+/**
+ * Cotizaciones modificadas desde `since` (sin líneas ni relaciones). Para el
+ * dashboard basta con esto: ver computeDashboardQuoteSegments.
+ */
+export async function listQuotesUpdatedSince(since: Date): Promise<Quote[]> {
+  return cachedRead(`query:quotes:since:${since.toISOString()}`, async () => {
+    const snap = await getAdminDb()
+      .collection("quotes")
+      .where("updatedAt", ">=", since)
+      .get();
+    return snap.docs
+      .map((d) => mapQuote(d.id, d.data()))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  });
 }
 
 /** Todas las cotizaciones (sin líneas ni relaciones). */
@@ -2044,17 +2136,21 @@ export async function getQuoteByCode(
   const normalized = code.trim().replace(/^#/, "").toUpperCase();
   if (!normalized) return null;
 
-  const docs = await readCollection("quotes");
-  const match = docs.find((d) => {
-    const raw = d.data.quoteCode;
-    return (
-      typeof raw === "string" &&
-      raw.trim().replace(/^#/, "").toUpperCase() === normalized
-    );
-  });
-  if (!match) return null;
+  // Los códigos se guardan como "P1201"; se consultan las variantes de
+  // mayúsculas y "#" en vez de leer todas las cotizaciones.
+  const lower = normalized.toLowerCase();
+  const variants = [
+    ...new Set([normalized, lower, `#${normalized}`, `#${lower}`]),
+  ];
+  const snap = await getAdminDb()
+    .collection("quotes")
+    .where("quoteCode", "in", variants)
+    .limit(1)
+    .get();
+  if (snap.empty) return null;
 
-  const quote = mapQuote(match.id, match.data);
+  const match = snap.docs[0];
+  const quote = mapQuote(match.id, match.data());
   const project = await getProjectById(quote.projectId);
   if (!project) return null;
   return { ...quote, project, client: project.client };

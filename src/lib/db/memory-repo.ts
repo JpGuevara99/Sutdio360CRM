@@ -1572,6 +1572,14 @@ export async function listRecentQuotes(
   return result;
 }
 
+/** Cotizaciones modificadas desde `since` (igual que en Firestore). */
+export async function listQuotesUpdatedSince(since: Date): Promise<Quote[]> {
+  const store = await load();
+  return store.quotes
+    .filter((q) => q.updatedAt.getTime() >= since.getTime())
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
 export async function listAllQuotes(): Promise<Quote[]> {
   const store = await load();
   return [...store.quotes].sort(

@@ -185,7 +185,8 @@ export type AuditAction =
   | "CLIENT_MERGE"
   | "QUOTE_DELETE"
   | "PIPELINE_STAGE_DELETE"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "PROJECT_CLOSED_AMOUNT_UPDATE";
 
 export type AuditLog = {
   id: string;

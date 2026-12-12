@@ -104,6 +104,24 @@ export function ProjectClosePanel({
     [quotes, quoteId],
   );
 
+  const parsedPreview = amount.trim() ? parseDecimalNumber(amount, 2) : null;
+  /** Aviso si el monto se aleja mucho del total de la cotización elegida. */
+  const amountWarning = useMemo(() => {
+    if (parsedPreview == null || !selectedQuote) return null;
+    const reference = Math.max(
+      selectedQuote.totalConIva ?? 0,
+      selectedQuote.totalNeto ?? 0,
+    );
+    if (reference <= 0) return null;
+    if (parsedPreview > reference * 1.5) {
+      return "El monto es bastante mayor que el total de la cotización. Revisa que no se haya escrito dos veces.";
+    }
+    if (parsedPreview > 0 && parsedPreview < (selectedQuote.totalNeto ?? 0) * 0.5) {
+      return "El monto es bastante menor que el total neto de la cotización.";
+    }
+    return null;
+  }, [parsedPreview, selectedQuote]);
+
   function selectQuote(quote: QuoteRow) {
     setQuoteId(quote.id);
     if (!amountTouched) {
@@ -294,16 +312,26 @@ export function ProjectClosePanel({
                   setAmountTouched(true);
                   setAmount(e.target.value);
                 }}
+                onFocus={(e) => e.currentTarget.select()}
                 placeholder="0,00"
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm tabular-nums text-foreground outline-none focus:border-primary"
               />
             </label>
             <p className="text-xs text-muted">
-              {amount ? formatClp(Number(amount)) : "Sin monto"}
+              {!amount.trim()
+                ? "Sin monto"
+                : parsedPreview != null
+                  ? formatClp(parsedPreview)
+                  : "Monto no válido"}
               {selectedQuote?.totalNeto != null
                 ? ` · Total neto de la cotización: ${formatClp(selectedQuote.totalNeto)}`
                 : ""}
             </p>
+            {amountWarning ? (
+              <p className="rounded-lg bg-[#fef7e0] px-3 py-2 text-xs text-[#b06000]">
+                {amountWarning}
+              </p>
+            ) : null}
           </section>
 
           <section>

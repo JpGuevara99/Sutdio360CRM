@@ -11,6 +11,7 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { formatEntityCode } from "@/lib/crm/project-codes";
+import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import type {
   ExpenseDashboard,
   ExpenseGranularity,
@@ -543,6 +544,7 @@ export function ProjectExpensesClient({
           onAdd={() => openAdd(selectedRow.projectId)}
           onEdit={openEdit}
           onDelete={setDeletingExpense}
+          onClosedAmountSaved={load}
         />
       ) : null}
 
@@ -763,6 +765,7 @@ function ExpenseHistoryPanel({
   onAdd,
   onEdit,
   onDelete,
+  onClosedAmountSaved,
 }: {
   row: ExpenseProjectRow | ExecutionExpenseProjectRow;
   expenses: SerializedExpense[];
@@ -770,6 +773,7 @@ function ExpenseHistoryPanel({
   onAdd: () => void;
   onEdit: (expense: SerializedExpense) => void;
   onDelete: (expense: SerializedExpense) => void;
+  onClosedAmountSaved: () => Promise<void>;
 }) {
   return (
     <>
@@ -801,12 +805,11 @@ function ExpenseHistoryPanel({
         </header>
         <div className="space-y-3 border-b border-border px-5 py-4 text-sm">
           {row.kind === "closed" ? (
-            <p className="flex justify-between gap-3">
-              <span className="text-muted">Monto de cierre</span>
-              <span className="tabular-nums">
-                {formatClp(row.closedAmount)}
-              </span>
-            </p>
+            <ClosedAmountEditor
+              key={row.projectId}
+              row={row}
+              onSaved={onClosedAmountSaved}
+            />
           ) : (
             <p className="flex justify-between gap-3">
               <span className="text-muted">Presupuesto aprobado</span>
@@ -909,5 +912,230 @@ function ExpenseHistoryPanel({
         </div>
       </aside>
     </>
+  );
+}
+
+type ReferenceQuote = {
+  id: string;
+  label: string;
+  totalNeto: number;
+  includeIva: boolean;
+  totalConIva: number;
+};
+
+/**
+ * Monto de cierre con opción de corregirlo. El cambio exige un motivo y queda
+ * en el historial del proyecto. Muestra la cotización de cierre (o la
+ * aceptada) como referencia para tomar su total con un clic.
+ */
+function ClosedAmountEditor({
+  row,
+  onSaved,
+}: {
+  row: ExpenseProjectRow;
+  onSaved: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [reference, setReference] = useState<ReferenceQuote | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+
+  const parsedAmount = amount.trim() ? parseDecimalNumber(amount, 2) : null;
+
+  async function open() {
+    setEditing(true);
+    setAmount(formatDecimalInput(row.closedAmount, 2));
+    setReason("");
+    setError(null);
+    setSavedNote(null);
+    setLoadingQuote(true);
+    try {
+      const res = await fetch(
+        `/api/projects/${row.projectId}/quotes?withTotals=1`,
+      );
+      const json = (await res.json()) as {
+        quotes?: Array<{
+          id: string;
+          title: string;
+          quoteCode?: string | null;
+          commercialStatus?: string | null;
+          totalNeto?: number;
+          includeIva?: boolean;
+          totalConIva?: number;
+        }>;
+      };
+      const list = json.quotes ?? [];
+      const quote =
+        (row.closedQuoteId
+          ? list.find((q) => q.id === row.closedQuoteId)
+          : undefined) ?? list.find((q) => q.commercialStatus === "ACCEPTED");
+      setReference(
+        quote
+          ? {
+              id: quote.id,
+              label: quote.quoteCode
+                ? formatQuoteCodeLabel(quote.quoteCode)
+                : quote.title,
+              totalNeto: quote.totalNeto ?? 0,
+              includeIva: Boolean(quote.includeIva),
+              totalConIva: quote.totalConIva ?? quote.totalNeto ?? 0,
+            }
+          : null,
+      );
+    } catch {
+      setReference(null);
+    } finally {
+      setLoadingQuote(false);
+    }
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (parsedAmount == null) {
+      setError("Ingresa un monto válido");
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setError("Indica el motivo del cambio");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${row.projectId}/closed-amount`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: parsedAmount, reason: reason.trim() }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error ?? "No se pudo actualizar el monto");
+        return;
+      }
+      setEditing(false);
+      setSavedNote("Monto actualizado. El cambio quedó en el historial.");
+      await onSaved();
+    } catch {
+      setError("Error de red");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="space-y-1">
+        <p className="flex items-center justify-between gap-3">
+          <span className="text-muted">Monto de cierre</span>
+          <span className="flex items-center gap-2">
+            <span className="tabular-nums">{formatClp(row.closedAmount)}</span>
+            <button
+              type="button"
+              onClick={() => void open()}
+              className="rounded-full px-2 py-0.5 text-xs text-primary-text hover:bg-primary-soft"
+            >
+              Corregir
+            </button>
+          </span>
+        </p>
+        {savedNote ? (
+          <p className="text-xs text-emerald-600">{savedNote}</p>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void save(e)}
+      className="space-y-3 rounded-lg border border-border bg-surface-muted/60 p-3"
+    >
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">
+        Corregir monto de cierre
+      </p>
+      <p className="text-xs text-muted">
+        Actual: <span className="tabular-nums">{formatClp(row.closedAmount)}</span>
+      </p>
+      {loadingQuote ? (
+        <p className="text-xs text-muted">Buscando cotización de cierre…</p>
+      ) : reference ? (
+        <div className="space-y-1.5 rounded-md border border-border bg-surface px-2.5 py-2 text-xs">
+          <p className="text-muted-strong">
+            Cotización {reference.label}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setAmount(formatDecimalInput(reference.totalNeto, 2))
+              }
+              className="rounded-full border border-border px-2.5 py-1 tabular-nums hover:border-primary"
+            >
+              Usar neto {formatClp(reference.totalNeto)}
+            </button>
+            {reference.includeIva ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setAmount(formatDecimalInput(reference.totalConIva, 2))
+                }
+                className="rounded-full border border-border px-2.5 py-1 tabular-nums hover:border-primary"
+              >
+                Usar con IVA {formatClp(reference.totalConIva)}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">
+          Este proyecto no tiene una cotización de cierre asociada.
+        </p>
+      )}
+      <label className="block text-sm">
+        <span className="mb-1 block text-muted">Monto correcto</span>
+        <input
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 tabular-nums text-foreground outline-none focus:border-primary"
+        />
+        <span className="mt-1 block text-xs text-muted">
+          {parsedAmount != null ? formatClp(parsedAmount) : "Monto no válido"}
+        </span>
+      </label>
+      <label className="block text-sm">
+        <span className="mb-1 block text-muted">Motivo del cambio</span>
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={2}
+          maxLength={500}
+          placeholder="Ej.: error de tipeo al cerrar la tarjeta"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
+        />
+      </label>
+      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-strong hover:bg-hover"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+        >
+          {saving ? "Guardando…" : "Guardar cambio"}
+        </button>
+      </div>
+    </form>
   );
 }

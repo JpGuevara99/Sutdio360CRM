@@ -22,6 +22,8 @@ export type ExpenseProjectRow = {
   title: string | null;
   closedAt: string;
   closedAmount: number;
+  /** Cotización con la que se cerró (referencia para corregir el monto) */
+  closedQuoteId: string | null;
   totalExpenses: number;
   netAmount: number;
   expenseCount: number;
@@ -188,6 +190,7 @@ export function buildExpenseDashboard(input: {
         title: project.title,
         closedAt: project.closedAt!.toISOString(),
         closedAmount,
+        closedQuoteId: project.closedQuoteId ?? null,
         totalExpenses,
         netAmount: closedAmount - totalExpenses,
         expenseCount: list.length,

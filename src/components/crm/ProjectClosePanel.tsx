@@ -20,6 +20,11 @@ type QuoteRow = Quote & {
   totalConIva?: number;
 };
 
+/** Total que se toma como monto de cierre: con IVA si la cotización lo lleva, si no neto. */
+function quoteClosingTotal(quote: QuoteRow): number | undefined {
+  return quote.includeIva ? (quote.totalConIva ?? quote.totalNeto) : quote.totalNeto;
+}
+
 function todayInputValue() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -86,7 +91,7 @@ export function ProjectClosePanel({
           list[0];
         if (preferred) {
           setQuoteId(preferred.id);
-          setAmount(String(preferred.totalNeto ?? ""));
+          setAmount(String(quoteClosingTotal(preferred) ?? ""));
         }
       } catch {
         if (!cancelled) setError("No se pudieron cargar las cotizaciones");
@@ -125,7 +130,7 @@ export function ProjectClosePanel({
   function selectQuote(quote: QuoteRow) {
     setQuoteId(quote.id);
     if (!amountTouched) {
-      setAmount(String(quote.totalNeto ?? ""));
+      setAmount(String(quoteClosingTotal(quote) ?? ""));
     }
   }
 
@@ -324,7 +329,9 @@ export function ProjectClosePanel({
                   ? formatClp(parsedPreview)
                   : "Monto no válido"}
               {selectedQuote?.totalNeto != null
-                ? ` · Total neto de la cotización: ${formatClp(selectedQuote.totalNeto)}`
+                ? selectedQuote.includeIva
+                  ? ` · Total con IVA de la cotización: ${formatClp(selectedQuote.totalConIva ?? selectedQuote.totalNeto)}`
+                  : ` · Total neto de la cotización: ${formatClp(selectedQuote.totalNeto)}`
                 : ""}
             </p>
             {amountWarning ? (

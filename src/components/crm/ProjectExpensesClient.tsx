@@ -1067,28 +1067,28 @@ function ClosedAmountEditor({
           <p className="text-muted-strong">
             Cotización {reference.label}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                setAmount(formatDecimalInput(reference.totalNeto, 2))
-              }
-              className="rounded-full border border-border px-2.5 py-1 tabular-nums hover:border-primary"
-            >
-              Usar neto {formatClp(reference.totalNeto)}
-            </button>
-            {reference.includeIva ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setAmount(formatDecimalInput(reference.totalConIva, 2))
-                }
-                className="rounded-full border border-border px-2.5 py-1 tabular-nums hover:border-primary"
-              >
-                Usar con IVA {formatClp(reference.totalConIva)}
-              </button>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setAmount(
+                formatDecimalInput(
+                  reference.includeIva
+                    ? reference.totalConIva
+                    : reference.totalNeto,
+                  2,
+                ),
+              )
+            }
+            className="rounded-full border border-border px-2.5 py-1 tabular-nums hover:border-primary"
+          >
+            Usar total{" "}
+            {reference.includeIva ? "con IVA" : "neto"}{" "}
+            {formatClp(
+              reference.includeIva
+                ? reference.totalConIva
+                : reference.totalNeto,
+            )}
+          </button>
         </div>
       ) : (
         <p className="text-xs text-muted">

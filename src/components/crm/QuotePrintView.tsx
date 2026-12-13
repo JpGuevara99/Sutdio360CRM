@@ -253,7 +253,7 @@ export function QuotePrintView({
               src="/brand/studio360-logo.png"
               alt="360studio"
               width={220}
-              height={72}
+              height={74}
               className="h-12 w-auto object-contain object-left"
             />
             <dl className="mt-4 space-y-1 text-[15px] leading-snug">
@@ -433,7 +433,7 @@ export function QuotePrintView({
             <img
               src="/brand/studio360-logo.png"
               alt="360 Studio"
-              className="mx-auto mt-2.5 h-5 w-auto object-contain opacity-90"
+              className="mx-auto mt-2.5 h-6 w-auto object-contain opacity-90"
               draggable={false}
             />
           </footer>

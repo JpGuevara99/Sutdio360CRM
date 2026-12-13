@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/crm/audit";
+import { describeExpense } from "@/lib/crm/project-expense-audit";
+import { loadProjectExpenseSummary } from "@/lib/crm/project-expense-summary";
 import {
   canTrackExecutionProjectExpenses,
   serializeExpense,
@@ -43,8 +46,8 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const expenses = await db.listProjectExpenses(id);
-  return NextResponse.json({ expenses: expenses.map(serializeExpense) });
+  const summary = await loadProjectExpenseSummary(project);
+  return NextResponse.json({ expenses: summary.expenses, summary });
 }
 
 export async function POST(
@@ -111,6 +114,12 @@ export async function POST(
     description: parsed.data.description,
     category: parsed.data.category,
     expenseDate,
+  });
+  await recordAudit({
+    action: "PROJECT_EXPENSE_CREATE",
+    actorEmail: session.email,
+    target: id,
+    detail: `${project.publicCode}: ${describeExpense(expense)}`,
   });
   return NextResponse.json(
     { expense: serializeExpense(expense) },

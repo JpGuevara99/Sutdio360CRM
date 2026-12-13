@@ -6,6 +6,9 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   PROJECT_CLOSE: "Cierre",
   PROJECT_CLOSED_AMOUNT_UPDATE: "Monto de cierre",
   PROJECT_STAGE_CHANGE: "Cambio de etapa",
+  PROJECT_EXPENSE_CREATE: "Gasto agregado",
+  PROJECT_EXPENSE_UPDATE: "Gasto editado",
+  PROJECT_EXPENSE_DELETE: "Gasto eliminado",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

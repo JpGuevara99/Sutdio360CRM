@@ -11,6 +11,8 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import { EntryTypeSwitch } from "@/components/crm/ProjectExpensesPanel";
+import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
 import {
   ListPagination,
   ListSearchInput,
@@ -87,6 +89,7 @@ export function ProjectExpensesClient({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerProjectId, setPickerProjectId] = useState("");
+  const [purchaseOrderSignal, setPurchaseOrderSignal] = useState(0);
   const eligibleProjects = [...data.rows, ...data.executionRows];
 
   const load = useCallback(async () => {
@@ -612,6 +615,9 @@ export function ProjectExpensesClient({
           onEdit={openEdit}
           onDelete={setDeletingExpense}
           onClosedAmountSaved={load}
+          purchaseOrderSignal={purchaseOrderSignal}
+          onPurchaseOrderSignalHandled={() => setPurchaseOrderSignal(0)}
+          onPurchaseOrdersChanged={() => void load()}
         />
       ) : null}
 
@@ -633,6 +639,21 @@ export function ProjectExpensesClient({
             <h3 className="text-base font-semibold text-foreground">
               {editingExpense ? "Editar gasto" : "Agregar gasto"}
             </h3>
+            {!editingExpense ? (
+              <EntryTypeSwitch
+                onPurchaseOrder={() => {
+                  const projectId =
+                    addingFor === "picker" ? pickerProjectId : addingFor;
+                  if (!projectId) {
+                    setFormError("Selecciona un proyecto");
+                    return;
+                  }
+                  setAddingFor(null);
+                  setSelectedId(projectId);
+                  setPurchaseOrderSignal(Date.now());
+                }}
+              />
+            ) : null}
             {addingFor === "picker" ? (
               <label className="mt-4 block text-sm">
                 <span className="mb-1 block text-muted">Proyecto</span>
@@ -845,7 +866,13 @@ function ExpenseHistoryPanel({
   onEdit,
   onDelete,
   onClosedAmountSaved,
+  purchaseOrderSignal,
+  onPurchaseOrderSignalHandled,
+  onPurchaseOrdersChanged,
 }: {
+  purchaseOrderSignal: number;
+  onPurchaseOrderSignalHandled: () => void;
+  onPurchaseOrdersChanged: () => void;
   row: ExpenseProjectRow | ExecutionExpenseProjectRow;
   expenses: SerializedExpense[];
   onClose: () => void;
@@ -934,6 +961,18 @@ function ExpenseHistoryPanel({
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="mb-5">
+            <ProjectPurchaseOrdersSection
+              key={row.projectId}
+              projectId={row.projectId}
+              projectLabel={`${formatEntityCode(row.publicCode)} · ${row.clientName}`}
+              compact
+              openNewSignal={purchaseOrderSignal}
+              onOpenNewHandled={onPurchaseOrderSignalHandled}
+              previewFrom="gastos"
+              onChanged={onPurchaseOrdersChanged}
+            />
+          </div>
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-medium text-foreground">Entradas</h3>
             <button

@@ -15,6 +15,7 @@ import {
   PROJECT_HISTORY_EVENT,
   notifyProjectHistoryChanged,
 } from "@/components/crm/ProjectHistoryPanel";
+import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
 import type { ProjectExpenseSummary } from "@/lib/crm/project-expense-summary";
 import type { SerializedExpense } from "@/lib/crm/project-expense-metrics";
 import type { ProjectExpenseCategory } from "@/lib/crm/types";
@@ -65,6 +66,7 @@ export function ProjectExpensesPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [purchaseOrderSignal, setPurchaseOrderSignal] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -402,6 +404,17 @@ export function ProjectExpensesPanel({
               </Link>
             </div>
           ) : null}
+
+          <div className="border-t border-border pt-3">
+            <ProjectPurchaseOrdersSection
+              projectId={projectId}
+              compact={compact}
+              openNewSignal={purchaseOrderSignal}
+              onChanged={() => {
+                if (!compact) router.refresh();
+              }}
+            />
+          </div>
         </>
       )}
 
@@ -420,6 +433,14 @@ export function ProjectExpensesPanel({
             <h3 className="text-base font-semibold text-foreground">
               {editing ? "Editar gasto" : "Agregar gasto"}
             </h3>
+            {!editing ? (
+              <EntryTypeSwitch
+                onPurchaseOrder={() => {
+                  setFormOpen(false);
+                  setPurchaseOrderSignal((n) => n + 1);
+                }}
+              />
+            ) : null}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1 block text-muted">Fecha</span>
@@ -544,6 +565,44 @@ export function ProjectExpensesPanel({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Al agregar una entrada: gasto con monto o una orden de compra (pre-gasto). */
+export function EntryTypeSwitch({
+  onPurchaseOrder,
+}: {
+  onPurchaseOrder: () => void;
+}) {
+  return (
+    <div className="mt-3">
+      <div
+        role="radiogroup"
+        aria-label="Tipo de entrada"
+        className="inline-flex rounded-full border border-border p-0.5 text-xs"
+      >
+        <span
+          role="radio"
+          aria-checked="true"
+          className="rounded-full bg-primary-soft px-3 py-1 font-medium text-primary-text"
+        >
+          Gasto con monto
+        </span>
+        <button
+          type="button"
+          role="radio"
+          aria-checked="false"
+          onClick={onPurchaseOrder}
+          className="rounded-full px-3 py-1 text-muted-strong hover:bg-hover"
+        >
+          Orden de compra
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        ¿Aún no sabes el monto? Crea una orden de compra con los materiales y
+        registra el monto cuando llegue la factura.
+      </p>
     </div>
   );
 }

@@ -77,7 +77,7 @@ function shortUnit(unit: keyof typeof MATERIAL_UNIT_LABELS): string {
   return match?.[1] ?? unit.toLowerCase();
 }
 
-function pdfSafe(text: string) {
+export function pdfSafe(text: string) {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -87,7 +87,7 @@ function pdfSafe(text: string) {
     .replace(/[‘’]/g, "'");
 }
 
-function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
+export function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
   const safe = pdfSafe(text);
   if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
   let value = safe;
@@ -100,7 +100,7 @@ function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
   return `${value}...`;
 }
 
-function wrapPdfText(
+export function wrapPdfText(
   font: PDFFont,
   text: string,
   size: number,
@@ -130,7 +130,7 @@ function wrapPdfText(
   return lines.length ? lines : [""];
 }
 
-async function embedBrandLogo(pdf: PDFDocument) {
+export async function embedBrandLogo(pdf: PDFDocument) {
   try {
     const logoPath = path.join(
       process.cwd(),

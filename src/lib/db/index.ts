@@ -15,6 +15,10 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   createProjectExpense: ["collection:projectExpenses"],
   updateProjectExpense: ["collection:projectExpenses"],
   deleteProjectExpense: ["collection:projectExpenses"],
+  // Las órdenes de compra se leen por proyecto, sin caché.
+  createPurchaseOrder: [],
+  updatePurchaseOrder: [],
+  deletePurchaseOrder: [],
   createClientRecord: ["collection:clients"],
   upsertClient: ["collection:clients"],
   updateClient: ["collection:clients"],

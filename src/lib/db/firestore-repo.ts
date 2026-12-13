@@ -22,6 +22,8 @@ import type {
   ProjectExpenseCategory,
   ProjectNote,
   ProjectStatus,
+  PurchaseOrder,
+  PurchaseOrderLine,
   ProjectWithRelations,
   Quote,
   QuoteCommercialStatus,
@@ -388,6 +390,160 @@ export async function getProjectExpenseById(
     .get();
   if (!snap.exists) return null;
   return mapProjectExpense(snap.id, snap.data()!);
+}
+
+function mapPurchaseOrderLine(raw: unknown): PurchaseOrderLine {
+  const data = (raw ?? {}) as Record<string, unknown>;
+  const unit = String(data.unit ?? "UD");
+  return {
+    materialId: data.materialId ? String(data.materialId) : null,
+    name: String(data.name ?? ""),
+    categoryName: String(data.categoryName ?? ""),
+    unit: (["ML", "M2", "M3", "UD", "D"].includes(unit)
+      ? unit
+      : "UD") as MaterialUnit,
+    quantity: Number(data.quantity ?? 0),
+  };
+}
+
+function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
+  return {
+    id,
+    projectId: String(data.projectId ?? ""),
+    number: Number(data.number ?? 0),
+    status: data.status === "REGISTRADA" ? "REGISTRADA" : "PENDIENTE",
+    orderDate: toDate(data.orderDate ?? data.createdAt),
+    supplierName: String(data.supplierName ?? ""),
+    supplierDetails: String(data.supplierDetails ?? ""),
+    deliveryAddress: String(data.deliveryAddress ?? ""),
+    requestedBy: String(data.requestedBy ?? ""),
+    deliveryDate: data.deliveryDate ? toDate(data.deliveryDate) : null,
+    notes: String(data.notes ?? ""),
+    lines: Array.isArray(data.lines) ? data.lines.map(mapPurchaseOrderLine) : [],
+    expenseId: data.expenseId ? String(data.expenseId) : null,
+    actualAmount:
+      data.actualAmount == null ? null : Number(data.actualAmount),
+    registeredAt: data.registeredAt ? toDate(data.registeredAt) : null,
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type PurchaseOrderInput = Pick<
+  PurchaseOrder,
+  | "orderDate"
+  | "supplierName"
+  | "supplierDetails"
+  | "deliveryAddress"
+  | "requestedBy"
+  | "deliveryDate"
+  | "notes"
+  | "lines"
+>;
+
+export type PurchaseOrderPatch = Partial<
+  PurchaseOrderInput &
+    Pick<
+      PurchaseOrder,
+      "status" | "expenseId" | "actualAmount" | "registeredAt"
+    >
+>;
+
+export async function listPurchaseOrdersByProject(
+  projectId: string,
+): Promise<PurchaseOrder[]> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .where("projectId", "==", projectId)
+    .get();
+  return snap.docs
+    .map((doc) => mapPurchaseOrder(doc.id, doc.data()))
+    .sort((a, b) => b.number - a.number);
+}
+
+export async function getPurchaseOrderById(
+  orderId: string,
+): Promise<PurchaseOrder | null> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .doc(orderId)
+    .get();
+  if (!snap.exists) return null;
+  return mapPurchaseOrder(snap.id, snap.data()!);
+}
+
+export async function findPurchaseOrderByExpenseId(
+  expenseId: string,
+): Promise<PurchaseOrder | null> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .where("expenseId", "==", expenseId)
+    .limit(1)
+    .get();
+  const doc = snap.docs[0];
+  return doc ? mapPurchaseOrder(doc.id, doc.data()) : null;
+}
+
+export async function createPurchaseOrder(
+  input: PurchaseOrderInput & { projectId: string },
+): Promise<PurchaseOrder> {
+  const db = getAdminDb();
+  const seqRef = db.collection("meta").doc("purchaseOrderSequence");
+  const id = createId("oc");
+  const ref = db.collection("purchaseOrders").doc(id);
+  const now = new Date();
+  const payload = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(seqRef);
+    const number = (snap.exists ? Number(snap.data()?.value ?? 0) : 0) + 1;
+    tx.set(
+      seqRef,
+      { value: number, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+    const data = {
+      projectId: input.projectId,
+      number,
+      status: "PENDIENTE",
+      orderDate: input.orderDate,
+      supplierName: input.supplierName.trim(),
+      supplierDetails: input.supplierDetails.trim(),
+      deliveryAddress: input.deliveryAddress.trim(),
+      requestedBy: input.requestedBy.trim(),
+      deliveryDate: input.deliveryDate,
+      notes: input.notes.trim(),
+      lines: input.lines.map((line) => ({ ...line })),
+      expenseId: null,
+      actualAmount: null,
+      registeredAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    tx.set(ref, data);
+    return data;
+  });
+  return mapPurchaseOrder(id, payload);
+}
+
+export async function updatePurchaseOrder(
+  orderId: string,
+  data: PurchaseOrderPatch,
+): Promise<PurchaseOrder> {
+  const ref = getAdminDb().collection("purchaseOrders").doc(orderId);
+  const existing = await ref.get();
+  if (!existing.exists) throw new Error("Purchase order not found");
+  await ref.update(
+    stripUndefined({
+      ...data,
+      lines: data.lines?.map((line) => ({ ...line })),
+      updatedAt: new Date(),
+    }),
+  );
+  const fresh = await ref.get();
+  return mapPurchaseOrder(fresh.id, fresh.data()!);
+}
+
+export async function deletePurchaseOrder(orderId: string): Promise<void> {
+  await getAdminDb().collection("purchaseOrders").doc(orderId).delete();
 }
 
 export async function getProjectNoteById(
@@ -974,6 +1130,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
   for (const collection of [
     "projectNotes",
     "projectExpenses",
+    "purchaseOrders",
     "visits",
     "fileRefs",
   ]) {

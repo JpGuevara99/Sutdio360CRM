@@ -4,10 +4,11 @@ import { getSessionFromRequest } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/crm/audit";
 import { describeExpense } from "@/lib/crm/project-expense-audit";
 import { loadProjectExpenseSummary } from "@/lib/crm/project-expense-summary";
+import { serializeExpense } from "@/lib/crm/project-expense-metrics";
 import {
-  canTrackExecutionProjectExpenses,
-  serializeExpense,
-} from "@/lib/crm/project-expense-metrics";
+  EXPENSE_NOT_ALLOWED_ERROR,
+  canAddProjectExpenses,
+} from "@/lib/crm/project-expense-eligibility";
 import { db } from "@/lib/db";
 
 const createSchema = z.object({
@@ -64,26 +65,9 @@ export async function POST(
   if (!project) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  const isClosedAndApproved =
-    project.closingOutcome === "APROBADO" && project.closedAt != null;
-  let isExecutionWithApprovedBudget = false;
-  if (!isClosedAndApproved) {
-    const [stages, quotes] = await Promise.all([
-      db.listPipelineStages(),
-      db.listQuotesByProject(id),
-    ]);
-    isExecutionWithApprovedBudget = canTrackExecutionProjectExpenses({
-      project,
-      stages,
-      quotes,
-    });
-  }
-  if (!isClosedAndApproved && !isExecutionWithApprovedBudget) {
+  if (!(await canAddProjectExpenses(project))) {
     return NextResponse.json(
-      {
-        error:
-          "Solo se registran gastos en proyectos aprobados o en ejecución con presupuesto aprobado",
-      },
+      { error: EXPENSE_NOT_ALLOWED_ERROR },
       { status: 400 },
     );
   }

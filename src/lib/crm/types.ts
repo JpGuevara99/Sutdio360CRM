@@ -141,6 +141,50 @@ export type ProjectExpense = {
   updatedAt: Date;
 };
 
+/**
+ * Orden de compra (pre-gasto): materiales y cantidades que se piden a un
+ * proveedor, sin precios. Cuando llega la factura se registra el monto real y
+ * la orden se convierte en un gasto de Materiales.
+ */
+export type PurchaseOrderStatus = "PENDIENTE" | "REGISTRADA";
+
+export type PurchaseOrderLine = {
+  /** Material del catálogo (null si se escribió a mano) */
+  materialId: string | null;
+  name: string;
+  categoryName: string;
+  unit: MaterialUnit;
+  quantity: number;
+};
+
+export type PurchaseOrder = {
+  id: string;
+  projectId: string;
+  /** Correlativo global: 1 → OC-0001 */
+  number: number;
+  status: PurchaseOrderStatus;
+  orderDate: Date;
+  /** Proveedor (bloque "Para") */
+  supplierName: string;
+  /** Contacto, teléfono, correo o dirección del proveedor */
+  supplierDetails: string;
+  /** Dirección de entrega (bloque "Enviar a") */
+  deliveryAddress: string;
+  /** Quién solicita la compra */
+  requestedBy: string;
+  /** Fecha de entrega solicitada, opcional */
+  deliveryDate: Date | null;
+  notes: string;
+  lines: PurchaseOrderLine[];
+  /** Gasto creado al registrar el monto real */
+  expenseId: string | null;
+  /** Monto real registrado (copia del gasto, para mostrarlo en la orden) */
+  actualAmount: number | null;
+  registeredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type PipelineStage = {
   id: string;
   name: string;
@@ -191,7 +235,11 @@ export type AuditAction =
   | "PROJECT_STAGE_CHANGE"
   | "PROJECT_EXPENSE_CREATE"
   | "PROJECT_EXPENSE_UPDATE"
-  | "PROJECT_EXPENSE_DELETE";
+  | "PROJECT_EXPENSE_DELETE"
+  | "PURCHASE_ORDER_CREATE"
+  | "PURCHASE_ORDER_UPDATE"
+  | "PURCHASE_ORDER_DELETE"
+  | "PURCHASE_ORDER_REGISTER";
 
 export type AuditLog = {
   id: string;

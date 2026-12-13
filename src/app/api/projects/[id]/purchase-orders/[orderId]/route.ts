@@ -65,6 +65,7 @@ export async function PATCH(
     supplierAddress: parsed.data.supplierAddress,
     supplierDetails: parsed.data.supplierDetails,
     deliveryAddress: parsed.data.deliveryAddress,
+    deliveryMode: parsed.data.deliveryMode,
     requestedBy: parsed.data.requestedBy || existing.requestedBy,
     deliveryDate: parseDay(parsed.data.deliveryDate),
     notes: parsed.data.notes,

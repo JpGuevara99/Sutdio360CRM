@@ -446,6 +446,7 @@ function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
     supplierAddress: String(data.supplierAddress ?? ""),
     supplierDetails: String(data.supplierDetails ?? ""),
     deliveryAddress: String(data.deliveryAddress ?? ""),
+    deliveryMode: data.deliveryMode === "RETIRO" ? "RETIRO" : "DESPACHO",
     requestedBy: String(data.requestedBy ?? ""),
     deliveryDate: data.deliveryDate ? toDate(data.deliveryDate) : null,
     notes: String(data.notes ?? ""),
@@ -469,6 +470,7 @@ export type PurchaseOrderInput = Pick<
   | "supplierAddress"
   | "supplierDetails"
   | "deliveryAddress"
+  | "deliveryMode"
   | "requestedBy"
   | "deliveryDate"
   | "notes"
@@ -549,6 +551,7 @@ export async function createPurchaseOrder(
       supplierAddress: input.supplierAddress.trim(),
       supplierDetails: input.supplierDetails.trim(),
       deliveryAddress: input.deliveryAddress.trim(),
+      deliveryMode: input.deliveryMode,
       requestedBy: input.requestedBy.trim(),
       deliveryDate: input.deliveryDate,
       notes: input.notes.trim(),

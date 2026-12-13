@@ -12,6 +12,7 @@ import {
 import {
   formatPurchaseOrderCode,
   groupPurchaseOrderLines,
+  purchaseOrderDeliveryText,
   shortUnitLabel,
 } from "@/lib/crm/purchase-orders";
 import {
@@ -191,9 +192,12 @@ export async function buildPurchaseOrderPdfBuffer(options: {
       ? wrapPdfText(font, order.supplierDetails, 9, colW)
       : []),
   ];
-  const deliveryRows = order.deliveryAddress.trim()
-    ? wrapPdfText(font, order.deliveryAddress, 9, colW)
-    : ["—"];
+  const deliveryRows = wrapPdfText(
+    font,
+    purchaseOrderDeliveryText(order),
+    9,
+    colW,
+  );
   const blockRows = Math.max(supplierRows.length, deliveryRows.length);
   for (let i = 0; i < blockRows; i += 1) {
     if (supplierRows[i] != null) {

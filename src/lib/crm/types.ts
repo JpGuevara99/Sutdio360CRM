@@ -159,6 +159,7 @@ export type ProjectExpense = {
  * la orden se convierte en un gasto de Materiales.
  */
 export type PurchaseOrderStatus = "PENDIENTE" | "REGISTRADA";
+export type PurchaseOrderDeliveryMode = "DESPACHO" | "RETIRO";
 
 export type PurchaseOrderLine = {
   /** Material del catálogo (null si se escribió a mano) */
@@ -186,6 +187,8 @@ export type PurchaseOrder = {
   supplierDetails: string;
   /** Dirección de entrega (bloque "Enviar a") */
   deliveryAddress: string;
+  /** DESPACHO = enviar a la dirección; RETIRO = retiro personal */
+  deliveryMode: PurchaseOrderDeliveryMode;
   /** Quién solicita la compra */
   requestedBy: string;
   /** Fecha de entrega solicitada, opcional */

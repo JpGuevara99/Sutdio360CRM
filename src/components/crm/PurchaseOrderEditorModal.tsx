@@ -109,6 +109,9 @@ export function PurchaseOrderEditorModal({
   const [deliveryAddress, setDeliveryAddress] = useState(
     order?.deliveryAddress ?? context?.defaults.deliveryAddress ?? "",
   );
+  const [deliveryMode, setDeliveryMode] = useState<"DESPACHO" | "RETIRO">(
+    order?.deliveryMode ?? "DESPACHO",
+  );
   const [requestedBy, setRequestedBy] = useState(
     order?.requestedBy ?? context?.defaults.requestedBy ?? "",
   );
@@ -292,6 +295,7 @@ export function PurchaseOrderEditorModal({
             supplierAddress,
             supplierDetails,
             deliveryAddress,
+            deliveryMode,
             requestedBy,
             notes,
             lines: payloadLines,
@@ -453,17 +457,54 @@ export function PurchaseOrderEditorModal({
                 className={inputClass}
               />
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-muted">Enviar a</span>
-              <textarea
-                value={deliveryAddress}
-                onChange={(e) => setDeliveryAddress(e.target.value)}
-                placeholder="Dirección de la obra o de entrega"
-                rows={3}
-                maxLength={1000}
-                className={inputClass}
-              />
-            </label>
+            <div className="block text-sm">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-muted">Enviar a</span>
+                <div
+                  role="radiogroup"
+                  aria-label="Tipo de entrega"
+                  className="inline-flex rounded-full border border-border p-0.5 text-xs"
+                >
+                  {(
+                    [
+                      ["DESPACHO", "Despacho"],
+                      ["RETIRO", "Retiro personal"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={deliveryMode === value}
+                      onClick={() => setDeliveryMode(value)}
+                      className={`rounded-full px-2.5 py-0.5 ${
+                        deliveryMode === value
+                          ? "bg-primary-soft font-medium text-primary-text"
+                          : "text-muted-strong hover:bg-hover"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {deliveryMode === "DESPACHO" ? (
+                <textarea
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Dirección de la obra o de entrega"
+                  aria-label="Dirección de entrega"
+                  rows={3}
+                  maxLength={1000}
+                  className={inputClass}
+                />
+              ) : (
+                <p className="rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-strong">
+                  Retiro personal: en la orden aparecerá &quot;Retiro
+                  personal&quot; en lugar de una dirección.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">

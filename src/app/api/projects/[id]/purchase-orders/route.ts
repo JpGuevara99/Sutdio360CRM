@@ -14,7 +14,6 @@ import {
   describePurchaseOrder,
   serializePurchaseOrder,
 } from "@/lib/crm/purchase-orders";
-import { clientFullName } from "@/lib/crm/labels";
 import {
   isLaborCategory,
   isLogisticsCategory,
@@ -86,9 +85,8 @@ export async function GET(
     canAdd,
     sourceQuote,
     defaults: {
-      deliveryAddress: [clientFullName(client), client.address ?? ""]
-        .filter((part) => part.trim())
-        .join("\n"),
+      // Solo la dirección: el nombre del cliente no va en la orden.
+      deliveryAddress: client.address?.trim() ?? "",
       requestedBy: session.displayName?.trim() || session.email,
     },
   });
@@ -138,6 +136,7 @@ export async function POST(
     supplierAddress: parsed.data.supplierAddress,
     supplierDetails: parsed.data.supplierDetails,
     deliveryAddress: parsed.data.deliveryAddress,
+    deliveryMode: parsed.data.deliveryMode,
     requestedBy:
       parsed.data.requestedBy ||
       session.displayName?.trim() ||

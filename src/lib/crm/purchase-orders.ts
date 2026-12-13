@@ -99,6 +99,14 @@ export function shortUnitLabel(unit: MaterialUnit): string {
   }
 }
 
+/** Texto del bloque "Enviar a" de la orden. */
+export function purchaseOrderDeliveryText(
+  order: Pick<PurchaseOrder, "deliveryMode" | "deliveryAddress">,
+): string {
+  if (order.deliveryMode === "RETIRO") return "Retiro personal";
+  return order.deliveryAddress.trim() || "—";
+}
+
 function day(date: Date): string {
   return formatInTimeZone(date, TZ, "dd/MM/yyyy");
 }
@@ -131,7 +139,11 @@ export function describePurchaseOrderChanges(
   if (day(before.orderDate) !== day(after.orderDate)) {
     changes.push(`fecha ${day(before.orderDate)} → ${day(after.orderDate)}`);
   }
-  if (before.deliveryAddress.trim() !== after.deliveryAddress.trim()) {
+  if (before.deliveryMode !== after.deliveryMode) {
+    changes.push(
+      after.deliveryMode === "RETIRO" ? "entrega → retiro personal" : "entrega → despacho",
+    );
+  } else if (before.deliveryAddress.trim() !== after.deliveryAddress.trim()) {
     changes.push("dirección de entrega");
   }
   if (

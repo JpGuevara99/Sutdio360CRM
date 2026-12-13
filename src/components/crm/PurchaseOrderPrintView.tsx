@@ -10,6 +10,7 @@ import { formatEntityCode } from "@/lib/crm/project-codes";
 import {
   PURCHASE_ORDER_STATUS_LABELS,
   groupPurchaseOrderLines,
+  purchaseOrderDeliveryText,
   shortUnitLabel,
   type SerializedPurchaseOrder,
 } from "@/lib/crm/purchase-orders";
@@ -179,7 +180,7 @@ export function PurchaseOrderPrintView({
           <div>
             <h2 className="text-[15px] font-bold">Enviar a:</h2>
             <p className="whitespace-pre-wrap text-neutral-800">
-              {order.deliveryAddress.trim() || "—"}
+              {purchaseOrderDeliveryText(order)}
             </p>
           </div>
         </section>

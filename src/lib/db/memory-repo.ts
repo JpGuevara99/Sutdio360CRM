@@ -244,6 +244,7 @@ async function load(): Promise<StoreShape> {
     parsed.purchaseOrders = (parsed.purchaseOrders ?? []).map((o) => ({
       ...o,
       supplierId: o.supplierId ?? null,
+      deliveryMode: o.deliveryMode === "RETIRO" ? "RETIRO" : "DESPACHO",
       supplierRut: o.supplierRut ?? "",
       supplierAddress: o.supplierAddress ?? "",
       invoiceNumber: o.invoiceNumber ?? "",
@@ -1963,6 +1964,7 @@ export type PurchaseOrderInput = Pick<
   | "supplierAddress"
   | "supplierDetails"
   | "deliveryAddress"
+  | "deliveryMode"
   | "requestedBy"
   | "deliveryDate"
   | "notes"
@@ -2022,6 +2024,7 @@ export async function createPurchaseOrder(
     supplierAddress: input.supplierAddress.trim(),
     supplierDetails: input.supplierDetails.trim(),
     deliveryAddress: input.deliveryAddress.trim(),
+    deliveryMode: input.deliveryMode,
     requestedBy: input.requestedBy.trim(),
     deliveryDate: input.deliveryDate,
     notes: input.notes.trim(),

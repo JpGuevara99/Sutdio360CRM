@@ -16,6 +16,7 @@ export const purchaseOrderBodySchema = z.object({
   supplierAddress: z.string().trim().max(400).default(""),
   supplierDetails: z.string().trim().max(1000).default(""),
   deliveryAddress: z.string().trim().max(1000).default(""),
+  deliveryMode: z.enum(["DESPACHO", "RETIRO"]).default("DESPACHO"),
   requestedBy: z.string().trim().max(200).default(""),
   deliveryDate: z.string().nullable().optional(),
   notes: z.string().trim().max(2000).default(""),

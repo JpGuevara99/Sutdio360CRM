@@ -11,6 +11,11 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import {
+  ListPagination,
+  ListSearchInput,
+  usePagination,
+} from "@/components/crm/ListPagination";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import type {
   ExpenseDashboard,
@@ -29,9 +34,7 @@ function todayInputValue(): string {
 
 function startOfWeekInputValue(): string {
   const now = new Date();
-  const zoned = new Date(
-    formatInTimeZone(now, TZ, "yyyy-MM-dd") + "T12:00:00",
-  );
+  const zoned = new Date(formatInTimeZone(now, TZ, "yyyy-MM-dd") + "T12:00:00");
   const day = zoned.getDay();
   const diff = day === 0 ? 6 : day - 1;
   zoned.setDate(zoned.getDate() - diff);
@@ -76,9 +79,8 @@ export function ProjectExpensesClient({
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addingFor, setAddingFor] = useState<string | "picker" | null>(null);
-  const [editingExpense, setEditingExpense] = useState<SerializedExpense | null>(
-    null,
-  );
+  const [editingExpense, setEditingExpense] =
+    useState<SerializedExpense | null>(null);
   const [deletingExpense, setDeletingExpense] =
     useState<SerializedExpense | null>(null);
   const [form, setForm] = useState<ExpenseFormState>(emptyExpenseForm());
@@ -132,6 +134,23 @@ export function ProjectExpensesClient({
 
   const maxBucket = Math.max(1, ...data.buckets.map((b) => b.amount));
 
+  const [closedQuery, setClosedQuery] = useState("");
+  const [executionQuery, setExecutionQuery] = useState("");
+  const filteredClosedRows = useMemo(
+    () => filterExpenseRows(data.rows, closedQuery),
+    [data.rows, closedQuery],
+  );
+  const filteredExecutionRows = useMemo(
+    () => filterExpenseRows(data.executionRows, executionQuery),
+    [data.executionRows, executionQuery],
+  );
+  const closedPagination = usePagination(filteredClosedRows, {
+    resetKey: closedQuery,
+  });
+  const executionPagination = usePagination(filteredExecutionRows, {
+    resetKey: executionQuery,
+  });
+
   function applyPreset(kind: "today" | "week" | "month" | "year") {
     setTo(todayInputValue());
     if (kind === "today") setFrom(todayInputValue());
@@ -146,9 +165,7 @@ export function ProjectExpensesClient({
     setForm(emptyExpenseForm());
     setFormError(null);
     setPickerProjectId(
-      projectId === "picker"
-        ? (eligibleProjects[0]?.projectId ?? "")
-        : "",
+      projectId === "picker" ? (eligibleProjects[0]?.projectId ?? "") : "",
     );
   }
 
@@ -159,7 +176,11 @@ export function ProjectExpensesClient({
       amount: formatDecimalInput(expense.amount, 2),
       description: expense.description,
       category: expense.category,
-      expenseDate: formatInTimeZone(new Date(expense.expenseDate), TZ, "yyyy-MM-dd"),
+      expenseDate: formatInTimeZone(
+        new Date(expense.expenseDate),
+        TZ,
+        "yyyy-MM-dd",
+      ),
     });
     setFormError(null);
   }
@@ -372,167 +393,213 @@ export function ProjectExpensesClient({
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-        <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Proyectos en ejecución con presupuesto aprobado (
-            {data.executionProjectCount})
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            Se muestran por separado; sus gastos no afectan el resultado de
-            proyectos cerrados.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Proyectos en ejecución con presupuesto aprobado (
+              {data.executionProjectCount})
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Se muestran por separado; sus gastos no afectan el resultado de
+              proyectos cerrados.
+            </p>
+          </div>
+          {data.executionRows.length > 0 ? (
+            <ListSearchInput
+              value={executionQuery}
+              onChange={setExecutionQuery}
+              label="Buscar proyectos en ejecución"
+              placeholder="Buscar código o cliente…"
+              className="w-full sm:w-64"
+            />
+          ) : null}
         </div>
         {data.executionRows.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted">
             No hay proyectos en ejecución con presupuesto aprobado en este
             momento.
           </p>
+        ) : filteredExecutionRows.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted">
+            Ningún proyecto en ejecución coincide con la búsqueda.
+          </p>
         ) : (
-          <div className="crm-scroll overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted/80 text-muted">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Proyecto</th>
-                  <th className="px-4 py-2.5 font-medium">Cliente</th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Presupuesto aprobado
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Gastos registrados
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Disponible
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Entradas
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.executionRows.map((row) => (
-                  <tr
-                    key={row.projectId}
-                    className="border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
-                  >
-                    <td
-                      className="cursor-pointer px-4 py-2.5 font-medium text-primary"
-                      onClick={() => setSelectedId(row.projectId)}
-                    >
-                      {formatEntityCode(row.publicCode)}
-                    </td>
-                    <td
-                      className="cursor-pointer px-4 py-2.5 text-foreground"
-                      onClick={() => setSelectedId(row.projectId)}
-                    >
-                      {row.clientName}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.approvedBudget)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.totalExpenses)}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right tabular-nums font-medium ${
-                        row.remainingBudget >= 0
-                          ? "text-emerald-600"
-                          : "text-danger"
-                      }`}
-                    >
-                      {formatClp(row.remainingBudget)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-muted">
-                      {row.expenseCount}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openAdd(row.projectId)}
-                        className="rounded-full px-3 py-1 text-xs font-medium text-primary-text hover:bg-primary-soft"
-                      >
-                        + Agregar
-                      </button>
-                    </td>
+          <>
+            <div className="crm-scroll max-h-[28rem] overflow-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 border-b border-border bg-surface-muted text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Proyecto</th>
+                    <th className="px-4 py-2.5 font-medium">Cliente</th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Presupuesto aprobado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos registrados
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Disponible
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Entradas
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Acciones
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {executionPagination.pageItems.map((row) => (
+                    <tr
+                      key={row.projectId}
+                      className="border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
+                    >
+                      <td
+                        className="cursor-pointer px-4 py-2.5 font-medium text-primary"
+                        onClick={() => setSelectedId(row.projectId)}
+                      >
+                        {formatEntityCode(row.publicCode)}
+                      </td>
+                      <td
+                        className="cursor-pointer px-4 py-2.5 text-foreground"
+                        onClick={() => setSelectedId(row.projectId)}
+                      >
+                        {row.clientName}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.approvedBudget)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.totalExpenses)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums font-medium ${
+                          row.remainingBudget >= 0
+                            ? "text-emerald-600"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.remainingBudget)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted">
+                        {row.expenseCount}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openAdd(row.projectId)}
+                          className="rounded-full px-3 py-1 text-xs font-medium text-primary-text hover:bg-primary-soft"
+                        >
+                          + Agregar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPagination
+              pagination={executionPagination}
+              itemLabel="proyectos"
+            />
+          </>
         )}
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-        <div className="border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-foreground">
-            Proyectos concretados
+            Proyectos concretados ({data.rows.length})
           </h2>
+          {data.rows.length > 0 ? (
+            <ListSearchInput
+              value={closedQuery}
+              onChange={setClosedQuery}
+              label="Buscar proyectos concretados"
+              placeholder="Buscar código o cliente…"
+              className="w-full sm:w-64"
+            />
+          ) : null}
         </div>
         {data.rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted">
             No hay proyectos concretados en este rango.
           </p>
+        ) : filteredClosedRows.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted">
+            Ningún proyecto concretado coincide con la búsqueda.
+          </p>
         ) : (
-          <div className="crm-scroll overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted/80 text-muted">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Proyecto</th>
-                  <th className="px-4 py-2.5 font-medium">Cliente</th>
-                  <th className="px-4 py-2.5 font-medium">Cierre</th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Original
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Gastos
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Resultado
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Entradas
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => (
-                  <tr
-                    key={row.projectId}
-                    className="cursor-pointer border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
-                    onClick={() => setSelectedId(row.projectId)}
-                  >
-                    <td className="px-4 py-2.5 font-medium text-primary">
-                      {formatEntityCode(row.publicCode)}
-                    </td>
-                    <td className="px-4 py-2.5 text-foreground">
-                      {row.clientName}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted">
-                      {formatInTimeZone(new Date(row.closedAt), TZ, "dd/MM/yyyy")}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.closedAmount)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.totalExpenses)}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right tabular-nums font-medium ${
-                        row.netAmount >= 0 ? "text-emerald-600" : "text-danger"
-                      }`}
-                    >
-                      {formatClp(row.netAmount)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-muted">
-                      {row.expenseCount}
-                    </td>
+          <>
+            <div className="crm-scroll max-h-[28rem] overflow-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 border-b border-border bg-surface-muted text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Proyecto</th>
+                    <th className="px-4 py-2.5 font-medium">Cliente</th>
+                    <th className="px-4 py-2.5 font-medium">Cierre</th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Original
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Resultado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Entradas
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {closedPagination.pageItems.map((row) => (
+                    <tr
+                      key={row.projectId}
+                      className="cursor-pointer border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
+                      onClick={() => setSelectedId(row.projectId)}
+                    >
+                      <td className="px-4 py-2.5 font-medium text-primary">
+                        {formatEntityCode(row.publicCode)}
+                      </td>
+                      <td className="px-4 py-2.5 text-foreground">
+                        {row.clientName}
+                      </td>
+                      <td className="px-4 py-2.5 text-muted">
+                        {formatInTimeZone(
+                          new Date(row.closedAt),
+                          TZ,
+                          "dd/MM/yyyy",
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.closedAmount)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.totalExpenses)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums font-medium ${
+                          row.netAmount >= 0
+                            ? "text-emerald-600"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.netAmount)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted">
+                        {row.expenseCount}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPagination
+              pagination={closedPagination}
+              itemLabel="proyectos"
+            />
+          </>
         )}
       </section>
 
@@ -726,6 +793,18 @@ export function ProjectExpensesClient({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function filterExpenseRows<
+  T extends { publicCode: string; clientName: string; title?: string | null },
+>(rows: T[], query: string): T[] {
+  const q = query.trim().toLowerCase().replace(/^#/, "");
+  if (!q) return rows;
+  return rows.filter((row) =>
+    `${row.publicCode} ${formatEntityCode(row.publicCode)} ${row.clientName} ${row.title ?? ""}`
+      .toLowerCase()
+      .includes(q),
   );
 }
 

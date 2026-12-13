@@ -22,6 +22,7 @@ const createSchema = z.object({
     "OTROS",
   ]),
   expenseDate: z.string().min(1),
+  invoiceNumber: z.string().trim().max(60).optional().default(""),
 });
 
 function parseExpenseDate(raw: string): Date | null {
@@ -98,6 +99,7 @@ export async function POST(
     description: parsed.data.description,
     category: parsed.data.category,
     expenseDate,
+    invoiceNumber: parsed.data.invoiceNumber,
   });
   await recordAudit({
     action: "PROJECT_EXPENSE_CREATE",

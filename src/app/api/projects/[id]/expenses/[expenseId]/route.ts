@@ -17,6 +17,7 @@ const updateSchema = z.object({
     .enum(["MATERIALES", "MANO_OBRA", "TRANSPORTE", "SUBCONTRATOS", "OTROS"])
     .optional(),
   expenseDate: z.string().min(1).optional(),
+  invoiceNumber: z.string().trim().max(60).optional(),
 });
 
 function parseExpenseDate(raw: string): Date | null {
@@ -62,7 +63,11 @@ export async function PATCH(
     description?: string;
     category?: typeof existing.category;
     expenseDate?: Date;
+    invoiceNumber?: string;
   } = {};
+  if (parsed.data.invoiceNumber !== undefined) {
+    patch.invoiceNumber = parsed.data.invoiceNumber;
+  }
   if (parsed.data.amount !== undefined) patch.amount = parsed.data.amount;
   if (parsed.data.description !== undefined) {
     patch.description = parsed.data.description;
@@ -77,13 +82,18 @@ export async function PATCH(
   }
 
   // Copia: el repositorio local puede modificar el objeto en su lugar.
-  const before = { ...existing };
+  const before = { ...existing, attachments: [...existing.attachments] };
   const expense = await db.updateProjectExpense(expenseId, patch);
-  if (patch.amount !== undefined && patch.amount !== before.amount) {
+  if (
+    (patch.amount !== undefined && patch.amount !== before.amount) ||
+    (patch.invoiceNumber !== undefined &&
+      patch.invoiceNumber !== before.invoiceNumber)
+  ) {
     const linkedOrder = await db.findPurchaseOrderByExpenseId(expenseId);
     if (linkedOrder) {
       await db.updatePurchaseOrder(linkedOrder.id, {
-        actualAmount: patch.amount,
+        actualAmount: expense.amount,
+        invoiceNumber: expense.invoiceNumber,
       });
     }
   }

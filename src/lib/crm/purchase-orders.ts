@@ -134,7 +134,11 @@ export function describePurchaseOrderChanges(
   if (before.deliveryAddress.trim() !== after.deliveryAddress.trim()) {
     changes.push("dirección de entrega");
   }
-  if (before.supplierDetails.trim() !== after.supplierDetails.trim()) {
+  if (
+    before.supplierRut.trim() !== after.supplierRut.trim() ||
+    before.supplierAddress.trim() !== after.supplierAddress.trim() ||
+    before.supplierDetails.trim() !== after.supplierDetails.trim()
+  ) {
     changes.push("datos del proveedor");
   }
   if (before.notes.trim() !== after.notes.trim()) changes.push("observaciones");
@@ -162,5 +166,8 @@ export function describePurchaseOrderRegistration(
   order: PurchaseOrder,
   amount: number,
 ): string {
-  return `${describePurchaseOrder(order)} → gasto de ${formatClp(amount)}`;
+  const invoice = order.invoiceNumber.trim()
+    ? ` (factura ${order.invoiceNumber.trim()})`
+    : "";
+  return `${describePurchaseOrder(order)} → gasto de ${formatClp(amount)}${invoice}`;
 }

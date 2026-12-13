@@ -18,8 +18,10 @@ import type {
   PipelineStage,
   Project,
   ProjectClosingOutcome,
+  ExpenseAttachment,
   ProjectExpense,
   ProjectExpenseCategory,
+  Supplier,
   ProjectNote,
   ProjectStatus,
   PurchaseOrder,
@@ -308,6 +310,18 @@ function mapProjectExpense(id: string, data: DocumentData): ProjectExpense {
     description: String(data.description ?? ""),
     category: (data.category ?? "OTROS") as ProjectExpenseCategory,
     expenseDate: toDate(data.expenseDate ?? data.createdAt),
+    invoiceNumber: String(data.invoiceNumber ?? ""),
+    attachments: Array.isArray(data.attachments)
+      ? data.attachments.map(
+          (raw: Record<string, unknown>): ExpenseAttachment => ({
+            driveFileId: String(raw.driveFileId ?? ""),
+            name: String(raw.name ?? ""),
+            mimeType: raw.mimeType ? String(raw.mimeType) : null,
+            webViewLink: raw.webViewLink ? String(raw.webViewLink) : null,
+            uploadedAt: toDate(raw.uploadedAt),
+          }),
+        )
+      : [],
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt ?? data.createdAt),
   };
@@ -339,6 +353,7 @@ export async function createProjectExpense(input: {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  invoiceNumber?: string;
 }): Promise<ProjectExpense> {
   const id = createId("exp");
   const now = new Date();
@@ -348,6 +363,8 @@ export async function createProjectExpense(input: {
     description: input.description.trim(),
     category: input.category,
     expenseDate: input.expenseDate,
+    invoiceNumber: (input.invoiceNumber ?? "").trim(),
+    attachments: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -358,7 +375,15 @@ export async function createProjectExpense(input: {
 export async function updateProjectExpense(
   expenseId: string,
   data: Partial<
-    Pick<ProjectExpense, "amount" | "description" | "category" | "expenseDate">
+    Pick<
+      ProjectExpense,
+      | "amount"
+      | "description"
+      | "category"
+      | "expenseDate"
+      | "invoiceNumber"
+      | "attachments"
+    >
   >,
 ): Promise<ProjectExpense> {
   const ref = getAdminDb().collection("projectExpenses").doc(expenseId);
@@ -370,6 +395,8 @@ export async function updateProjectExpense(
       description: data.description?.trim(),
       category: data.category,
       expenseDate: data.expenseDate,
+      invoiceNumber: data.invoiceNumber?.trim(),
+      attachments: data.attachments?.map((a) => ({ ...a })),
       updatedAt: new Date(),
     }),
   );
@@ -413,7 +440,10 @@ function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
     number: Number(data.number ?? 0),
     status: data.status === "REGISTRADA" ? "REGISTRADA" : "PENDIENTE",
     orderDate: toDate(data.orderDate ?? data.createdAt),
+    supplierId: data.supplierId ? String(data.supplierId) : null,
     supplierName: String(data.supplierName ?? ""),
+    supplierRut: String(data.supplierRut ?? ""),
+    supplierAddress: String(data.supplierAddress ?? ""),
     supplierDetails: String(data.supplierDetails ?? ""),
     deliveryAddress: String(data.deliveryAddress ?? ""),
     requestedBy: String(data.requestedBy ?? ""),
@@ -423,6 +453,7 @@ function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
     expenseId: data.expenseId ? String(data.expenseId) : null,
     actualAmount:
       data.actualAmount == null ? null : Number(data.actualAmount),
+    invoiceNumber: String(data.invoiceNumber ?? ""),
     registeredAt: data.registeredAt ? toDate(data.registeredAt) : null,
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt ?? data.createdAt),
@@ -432,7 +463,10 @@ function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
 export type PurchaseOrderInput = Pick<
   PurchaseOrder,
   | "orderDate"
+  | "supplierId"
   | "supplierName"
+  | "supplierRut"
+  | "supplierAddress"
   | "supplierDetails"
   | "deliveryAddress"
   | "requestedBy"
@@ -445,7 +479,11 @@ export type PurchaseOrderPatch = Partial<
   PurchaseOrderInput &
     Pick<
       PurchaseOrder,
-      "status" | "expenseId" | "actualAmount" | "registeredAt"
+      | "status"
+      | "expenseId"
+      | "actualAmount"
+      | "registeredAt"
+      | "invoiceNumber"
     >
 >;
 
@@ -505,7 +543,10 @@ export async function createPurchaseOrder(
       number,
       status: "PENDIENTE",
       orderDate: input.orderDate,
+      supplierId: input.supplierId,
       supplierName: input.supplierName.trim(),
+      supplierRut: input.supplierRut.trim(),
+      supplierAddress: input.supplierAddress.trim(),
       supplierDetails: input.supplierDetails.trim(),
       deliveryAddress: input.deliveryAddress.trim(),
       requestedBy: input.requestedBy.trim(),
@@ -514,6 +555,7 @@ export async function createPurchaseOrder(
       lines: input.lines.map((line) => ({ ...line })),
       expenseId: null,
       actualAmount: null,
+      invoiceNumber: "",
       registeredAt: null,
       createdAt: now,
       updatedAt: now,
@@ -2522,4 +2564,58 @@ export async function cloneQuoteToProject(input: {
 
   await batch.commit();
   return { ...mapQuote(id, quotePayload), lines };
+}
+
+function mapSupplier(id: string, data: DocumentData): Supplier {
+  return {
+    id,
+    name: String(data.name ?? ""),
+    rut: String(data.rut ?? ""),
+    address: String(data.address ?? ""),
+    contactName: String(data.contactName ?? ""),
+    phone: String(data.phone ?? ""),
+    email: String(data.email ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type SupplierInput = Pick<
+  Supplier,
+  "name" | "rut" | "address" | "contactName" | "phone" | "email"
+>;
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  const docs = await readCollection("suppliers");
+  return docs
+    .map((d) => mapSupplier(d.id, d.data))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function getSupplierById(id: string): Promise<Supplier | null> {
+  const snap = await getAdminDb().collection("suppliers").doc(id).get();
+  if (!snap.exists) return null;
+  return mapSupplier(snap.id, snap.data()!);
+}
+
+export async function createSupplier(input: SupplierInput): Promise<Supplier> {
+  const id = createId("sup");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("suppliers").doc(id).set(payload);
+  return mapSupplier(id, payload);
+}
+
+export async function updateSupplier(
+  id: string,
+  input: SupplierInput,
+): Promise<Supplier> {
+  const ref = getAdminDb().collection("suppliers").doc(id);
+  await ref.update({ ...input, updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapSupplier(fresh.id, fresh.data()!);
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  await getAdminDb().collection("suppliers").doc(id).delete();
 }

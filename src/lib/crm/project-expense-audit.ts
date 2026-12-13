@@ -13,13 +13,16 @@ export function describeExpense(
   expense: Pick<
     ProjectExpense,
     "amount" | "category" | "expenseDate" | "description"
-  >,
+  > & { invoiceNumber?: string },
 ): string {
   const parts = [
     PROJECT_EXPENSE_CATEGORY_LABELS[expense.category],
     formatClp(expense.amount),
     day(expense.expenseDate),
   ];
+  if (expense.invoiceNumber?.trim()) {
+    parts.push(`Factura ${expense.invoiceNumber.trim()}`);
+  }
   if (expense.description.trim()) parts.push(expense.description.trim());
   return parts.join(" · ");
 }
@@ -43,6 +46,11 @@ export function describeExpenseChanges(
   if (day(before.expenseDate) !== day(after.expenseDate)) {
     changes.push(
       `fecha ${day(before.expenseDate)} → ${day(after.expenseDate)}`,
+    );
+  }
+  if ((before.invoiceNumber ?? "").trim() !== (after.invoiceNumber ?? "").trim()) {
+    changes.push(
+      `factura "${before.invoiceNumber?.trim() || "—"}" → "${after.invoiceNumber?.trim() || "—"}"`,
     );
   }
   if (before.description.trim() !== after.description.trim()) {

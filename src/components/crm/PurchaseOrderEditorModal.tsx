@@ -13,6 +13,8 @@ import {
   shortUnitLabel,
   type SerializedPurchaseOrder,
 } from "@/lib/crm/purchase-orders";
+import { SupplierFormModal } from "@/components/crm/SupplierFormModal";
+import type { SerializedSupplier } from "@/lib/crm/supplier-input";
 import type {
   Material,
   MaterialCategory,
@@ -91,7 +93,16 @@ export function PurchaseOrderEditorModal({
   const [deliveryDate, setDeliveryDate] = useState(
     toDayInput(order?.deliveryDate),
   );
+  const [supplierId, setSupplierId] = useState<string | null>(
+    order?.supplierId ?? null,
+  );
   const [supplierName, setSupplierName] = useState(order?.supplierName ?? "");
+  const [supplierRut, setSupplierRut] = useState(order?.supplierRut ?? "");
+  const [supplierAddress, setSupplierAddress] = useState(
+    order?.supplierAddress ?? "",
+  );
+  const [suppliers, setSuppliers] = useState<SerializedSupplier[]>([]);
+  const [supplierFormOpen, setSupplierFormOpen] = useState(false);
   const [supplierDetails, setSupplierDetails] = useState(
     order?.supplierDetails ?? "",
   );
@@ -124,9 +135,13 @@ export function PurchaseOrderEditorModal({
     void Promise.all([
       fetch("/api/materials").then((r) => r.json()),
       fetch("/api/materials/categories").then((r) => r.json()),
+      fetch("/api/suppliers").then((r) => r.json()),
     ])
-      .then(([m, c]) => {
+      .then(([m, c, s]) => {
         if (cancelled) return;
+        setSuppliers(
+          (s as { suppliers?: SerializedSupplier[] }).suppliers ?? [],
+        );
         setMaterials((m as { materials?: Material[] }).materials ?? []);
         setCategories(
           (c as { categories?: MaterialCategory[] }).categories ?? [],
@@ -159,6 +174,19 @@ export function PurchaseOrderEditorModal({
       )
       .slice(0, SEARCH_LIMIT);
   }, [materials, query, categoryName]);
+
+  function applySupplier(supplier: SerializedSupplier | null) {
+    setSupplierId(supplier?.id ?? null);
+    if (!supplier) return;
+    setSupplierName(supplier.name);
+    setSupplierRut(supplier.rut);
+    setSupplierAddress(supplier.address);
+    setSupplierDetails(
+      [supplier.contactName, supplier.phone, supplier.email]
+        .filter((v) => v.trim())
+        .join("\n"),
+    );
+  }
 
   function addMaterial(material: Material) {
     setLines((prev) => {
@@ -258,7 +286,10 @@ export function PurchaseOrderEditorModal({
           body: JSON.stringify({
             orderDate,
             deliveryDate: deliveryDate || null,
+            supplierId,
             supplierName,
+            supplierRut,
+            supplierAddress,
             supplierDetails,
             deliveryAddress,
             requestedBy,
@@ -310,6 +341,7 @@ export function PurchaseOrderEditorModal({
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
             <label className="block text-sm">
               <span className="mb-1 block text-muted">Fecha de la orden</span>
               <input
@@ -332,16 +364,6 @@ export function PurchaseOrderEditorModal({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted">Proveedor</span>
-              <input
-                value={supplierName}
-                onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="Nombre del proveedor"
-                maxLength={200}
-                className={inputClass}
-              />
-            </label>
-            <label className="block text-sm">
               <span className="mb-1 block text-muted">Solicitante</span>
               <input
                 value={requestedBy}
@@ -350,14 +372,82 @@ export function PurchaseOrderEditorModal({
                 className={inputClass}
               />
             </label>
+            </div>
+            <div className="block text-sm sm:col-span-2">
+              <span className="mb-1 block text-muted">Proveedor</span>
+              <div className="flex gap-2">
+                <select
+                  value={supplierId ?? ""}
+                  onChange={(e) =>
+                    applySupplier(
+                      suppliers.find((s) => s.id === e.target.value) ?? null,
+                    )
+                  }
+                  aria-label="Proveedor de la lista"
+                  className={inputClass}
+                >
+                  <option value="">
+                    {suppliers.length === 0
+                      ? "Sin proveedores guardados: escribe los datos abajo"
+                      : "Elegir de la lista de proveedores…"}
+                  </option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {s.rut ? ` · ${s.rut}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setSupplierFormOpen(true)}
+                  className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-primary-text hover:bg-primary-soft"
+                >
+                  + Nuevo proveedor
+                </button>
+              </div>
+            </div>
             <label className="block text-sm">
               <span className="mb-1 block text-muted">
-                Datos del proveedor
+                Nombre de la empresa
+              </span>
+              <input
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                placeholder="Razón social del proveedor"
+                maxLength={200}
+                className={inputClass}
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-muted">RUT</span>
+              <input
+                value={supplierRut}
+                onChange={(e) => setSupplierRut(e.target.value)}
+                placeholder="76.123.456-7"
+                maxLength={20}
+                className={inputClass}
+              />
+            </label>
+            <label className="block text-sm sm:col-span-2">
+              <span className="mb-1 block text-muted">
+                Dirección del proveedor
+              </span>
+              <input
+                value={supplierAddress}
+                onChange={(e) => setSupplierAddress(e.target.value)}
+                maxLength={400}
+                className={inputClass}
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-muted">
+                Contacto del proveedor
               </span>
               <textarea
                 value={supplierDetails}
                 onChange={(e) => setSupplierDetails(e.target.value)}
-                placeholder="Contacto, teléfono, correo, dirección…"
+                placeholder="Contacto, teléfono, correo…"
                 rows={3}
                 maxLength={1000}
                 className={inputClass}
@@ -616,6 +706,21 @@ export function PurchaseOrderEditorModal({
           </div>
         </div>
       </form>
+      {supplierFormOpen ? (
+        <SupplierFormModal
+          supplier={null}
+          onClose={() => setSupplierFormOpen(false)}
+          onSaved={(supplier) => {
+            setSuppliers((prev) =>
+              [...prev, supplier].sort((a, b) =>
+                a.name.localeCompare(b.name, "es"),
+              ),
+            );
+            applySupplier(supplier);
+            setSupplierFormOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

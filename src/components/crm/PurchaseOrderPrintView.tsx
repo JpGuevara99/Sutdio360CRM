@@ -119,6 +119,7 @@ export function PurchaseOrderPrintView({
             {order.actualAmount != null
               ? ` · ${formatClp(order.actualAmount)}`
               : ""}
+            {order.invoiceNumber ? ` · Factura ${order.invoiceNumber}` : ""}
           </p>
           {message ? <p className="text-sm text-[#137333]">{message}</p> : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -165,6 +166,10 @@ export function PurchaseOrderPrintView({
           <div>
             <h2 className="text-[15px] font-bold">Para:</h2>
             <p className="font-semibold">{order.supplierName.trim() || "—"}</p>
+            {order.supplierRut.trim() ? <p>RUT: {order.supplierRut}</p> : null}
+            {order.supplierAddress.trim() ? (
+              <p className="text-neutral-800">{order.supplierAddress}</p>
+            ) : null}
             {order.supplierDetails.trim() ? (
               <p className="whitespace-pre-wrap text-neutral-800">
                 {order.supplierDetails}

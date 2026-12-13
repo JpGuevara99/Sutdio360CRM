@@ -19,6 +19,7 @@ const bodySchema = z.object({
   amount: z.number().finite().positive(),
   expenseDate: z.string().min(1),
   description: z.string().trim().max(400).optional().default(""),
+  invoiceNumber: z.string().trim().max(60).optional().default(""),
 });
 
 /** Registra el monto real de la orden: crea un gasto de Materiales enlazado. */
@@ -80,11 +81,13 @@ export async function POST(
     description,
     category: "MATERIALES",
     expenseDate,
+    invoiceNumber: parsed.data.invoiceNumber,
   });
   const updated = await db.updatePurchaseOrder(orderId, {
     status: "REGISTRADA",
     expenseId: expense.id,
     actualAmount: expense.amount,
+    invoiceNumber: expense.invoiceNumber,
     registeredAt: new Date(),
   });
   await recordAudit({

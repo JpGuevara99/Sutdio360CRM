@@ -13,6 +13,10 @@ import {
   type PurchaseOrderContext,
 } from "@/components/crm/PurchaseOrderEditorModal";
 import type { SerializedPurchaseOrder } from "@/lib/crm/purchase-orders";
+import {
+  ExpenseAttachmentPicker,
+  uploadExpenseAttachments,
+} from "@/components/crm/ExpenseAttachments";
 
 const TZ = "America/Santiago";
 const COMPACT_LIMIT = 4;
@@ -202,6 +206,9 @@ export function ProjectPurchaseOrdersSection({
                   ) : (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
                       Gasto {formatClp(order.actualAmount ?? 0)}
+                      {order.invoiceNumber
+                        ? ` · Factura ${order.invoiceNumber}`
+                        : ""}
                     </span>
                   )}
                 </p>
@@ -344,6 +351,8 @@ function RegisterAmountModal({
     formatInTimeZone(new Date(), TZ, "yyyy-MM-dd"),
   );
   const [description, setDescription] = useState("");
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -366,13 +375,25 @@ function RegisterAmountModal({
             amount: value,
             expenseDate,
             description: description.trim(),
+            invoiceNumber: invoiceNumber.trim(),
           }),
         },
       );
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        expense?: { id: string };
+      };
+      if (!res.ok || !json.expense) {
         setError(json.error ?? "No se pudo registrar el monto");
         return;
+      }
+      if (files.length > 0) {
+        const uploadError = await uploadExpenseAttachments(
+          projectId,
+          json.expense.id,
+          files,
+        );
+        if (uploadError) window.alert(uploadError);
       }
       onSaved();
     } catch {
@@ -428,16 +449,28 @@ function RegisterAmountModal({
               className={inputClass}
             />
           </label>
-          <label className="block text-sm sm:col-span-2">
+          <label className="block text-sm">
+            <span className="mb-1 block text-muted">N° de factura</span>
+            <input
+              value={invoiceNumber}
+              onChange={(e) => setInvoiceNumber(e.target.value)}
+              maxLength={60}
+              className={inputClass}
+            />
+          </label>
+          <label className="block text-sm">
             <span className="mb-1 block text-muted">Nota (opcional)</span>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="N° de factura, diferencias…"
+              placeholder="Diferencias, despacho…"
               maxLength={400}
               className={inputClass}
             />
           </label>
+          <div className="sm:col-span-2">
+            <ExpenseAttachmentPicker files={files} onChange={setFiles} />
+          </div>
         </div>
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-5 flex justify-end gap-2">

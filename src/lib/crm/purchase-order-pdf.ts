@@ -183,6 +183,10 @@ export async function buildPurchaseOrderPdfBuffer(options: {
   y -= 14;
   const supplierRows = [
     ...(order.supplierName.trim() ? [order.supplierName.trim()] : ["—"]),
+    ...(order.supplierRut.trim() ? [`RUT: ${order.supplierRut.trim()}`] : []),
+    ...(order.supplierAddress.trim()
+      ? wrapPdfText(font, order.supplierAddress, 9, colW)
+      : []),
     ...(order.supplierDetails.trim()
       ? wrapPdfText(font, order.supplierDetails, 9, colW)
       : []),

@@ -11,6 +11,11 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import {
+  ExpenseAttachmentList,
+  ExpenseAttachmentPicker,
+  uploadExpenseAttachments,
+} from "@/components/crm/ExpenseAttachments";
 import { EntryTypeSwitch } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
 import {
@@ -56,6 +61,7 @@ type ExpenseFormState = {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: string;
+  invoiceNumber: string;
 };
 
 function emptyExpenseForm(): ExpenseFormState {
@@ -64,6 +70,7 @@ function emptyExpenseForm(): ExpenseFormState {
     description: "",
     category: "OTROS",
     expenseDate: todayInputValue(),
+    invoiceNumber: "",
   };
 }
 
@@ -90,6 +97,8 @@ export function ProjectExpensesClient({
   const [saving, setSaving] = useState(false);
   const [pickerProjectId, setPickerProjectId] = useState("");
   const [purchaseOrderSignal, setPurchaseOrderSignal] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const eligibleProjects = [...data.rows, ...data.executionRows];
 
   const load = useCallback(async () => {
@@ -164,6 +173,7 @@ export function ProjectExpensesClient({
 
   function openAdd(projectId: string | "picker") {
     setAddingFor(projectId);
+    setFiles([]);
     setEditingExpense(null);
     setForm(emptyExpenseForm());
     setFormError(null);
@@ -174,11 +184,13 @@ export function ProjectExpensesClient({
 
   function openEdit(expense: SerializedExpense) {
     setEditingExpense(expense);
+    setFiles([]);
     setAddingFor(null);
     setForm({
       amount: formatDecimalInput(expense.amount, 2),
       description: expense.description,
       category: expense.category,
+      invoiceNumber: expense.invoiceNumber,
       expenseDate: formatInTimeZone(
         new Date(expense.expenseDate),
         TZ,
@@ -218,14 +230,24 @@ export function ProjectExpensesClient({
             description: form.description.trim(),
             category: form.category,
             expenseDate: form.expenseDate,
+            invoiceNumber: form.invoiceNumber.trim(),
           }),
         },
       );
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
+      const json = (await res.json()) as {
+        error?: string;
+        expense?: SerializedExpense;
+      };
+      if (!res.ok || !json.expense) {
         setFormError(json.error ?? "No se pudo guardar el gasto");
         return;
       }
+      if (files.length > 0) {
+        setAttachmentError(
+          await uploadExpenseAttachments(projectId, json.expense.id, files),
+        );
+      }
+      setFiles([]);
       setAddingFor(null);
       setEditingExpense(null);
       setSelectedId(projectId);
@@ -262,6 +284,18 @@ export function ProjectExpensesClient({
 
   return (
     <div className="space-y-5">
+      {attachmentError ? (
+        <p className="rounded-lg border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+          {attachmentError}{" "}
+          <button
+            type="button"
+            onClick={() => setAttachmentError(null)}
+            className="text-xs underline"
+          >
+            Cerrar
+          </button>
+        </p>
+      ) : null}
       {error ? (
         <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
@@ -717,7 +751,7 @@ export function ProjectExpensesClient({
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
                 />
               </label>
-              <label className="block text-sm sm:col-span-2">
+              <label className="block text-sm">
                 <span className="mb-1 block text-muted">Tipo</span>
                 <select
                   value={form.category}
@@ -736,6 +770,26 @@ export function ProjectExpensesClient({
                   ))}
                 </select>
               </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-muted">
+                  N° de factura (opcional)
+                </span>
+                <input
+                  value={form.invoiceNumber}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, invoiceNumber: e.target.value }))
+                  }
+                  maxLength={60}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <ExpenseAttachmentPicker
+                  files={files}
+                  onChange={setFiles}
+                  existingCount={editingExpense?.attachments.length ?? 0}
+                />
+              </div>
               <label className="block text-sm sm:col-span-2">
                 <span className="mb-1 block text-muted">Descripción</span>
                 <input
@@ -1007,21 +1061,37 @@ function ExpenseHistoryPanel({
                           {expense.description}
                         </p>
                       ) : null}
+                      <ExpenseAttachmentList
+                        projectId={row.projectId}
+                        expense={expense}
+                        onChanged={onPurchaseOrdersChanged}
+                      />
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="flex shrink-0 gap-0.5">
                       <button
                         type="button"
                         onClick={() => onEdit(expense)}
-                        className="rounded-full px-2 py-1 text-xs text-primary-text hover:bg-primary-soft"
+                        className="rounded-full p-1.5 text-primary-text hover:bg-primary-soft"
+                        aria-label="Editar gasto"
+                        title="Editar gasto"
                       >
-                        Editar
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
                       </button>
                       <button
                         type="button"
                         onClick={() => onDelete(expense)}
-                        className="rounded-full px-2 py-1 text-xs text-danger hover:bg-danger-soft"
+                        className="rounded-full p-1.5 text-danger hover:bg-danger-soft"
+                        aria-label="Eliminar gasto"
+                        title="Eliminar gasto"
                       >
-                        Eliminar
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M3 6h18" />
+                          <path d="M8 6V4h8v2" />
+                          <path d="M19 6l-1 14H6L5 6" />
+                        </svg>
                       </button>
                     </div>
                   </div>

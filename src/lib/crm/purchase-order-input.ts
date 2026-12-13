@@ -10,7 +10,10 @@ export const purchaseOrderLineSchema = z.object({
 
 export const purchaseOrderBodySchema = z.object({
   orderDate: z.string().min(1),
+  supplierId: z.string().min(1).nullable().optional(),
   supplierName: z.string().trim().max(200).default(""),
+  supplierRut: z.string().trim().max(20).default(""),
+  supplierAddress: z.string().trim().max(400).default(""),
   supplierDetails: z.string().trim().max(1000).default(""),
   deliveryAddress: z.string().trim().max(1000).default(""),
   requestedBy: z.string().trim().max(200).default(""),

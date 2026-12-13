@@ -129,6 +129,15 @@ export type ProjectExpenseCategory =
   | "SUBCONTRATOS"
   | "OTROS";
 
+/** Comprobante de pago de un gasto, guardado en Drive (carpeta Gastos del proyecto). */
+export type ExpenseAttachment = {
+  driveFileId: string;
+  name: string;
+  mimeType: string | null;
+  webViewLink: string | null;
+  uploadedAt: Date;
+};
+
 /** Gasto real registrado sobre un proyecto elegible para seguimiento */
 export type ProjectExpense = {
   id: string;
@@ -137,6 +146,9 @@ export type ProjectExpense = {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  /** N° de factura o boleta, opcional */
+  invoiceNumber: string;
+  attachments: ExpenseAttachment[];
   createdAt: Date;
   updatedAt: Date;
 };
@@ -164,8 +176,12 @@ export type PurchaseOrder = {
   number: number;
   status: PurchaseOrderStatus;
   orderDate: Date;
-  /** Proveedor (bloque "Para") */
+  /** Proveedor de la lista (null si se escribió a mano) */
+  supplierId: string | null;
+  /** Proveedor (bloque "Para"): copia al momento de la orden */
   supplierName: string;
+  supplierRut: string;
+  supplierAddress: string;
   /** Contacto, teléfono, correo o dirección del proveedor */
   supplierDetails: string;
   /** Dirección de entrega (bloque "Enviar a") */
@@ -180,7 +196,23 @@ export type PurchaseOrder = {
   expenseId: string | null;
   /** Monto real registrado (copia del gasto, para mostrarlo en la orden) */
   actualAmount: number | null;
+  /** N° de factura registrado junto al monto */
+  invoiceNumber: string;
   registeredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Proveedor de la lista de proveedores (se usa en las órdenes de compra). */
+export type Supplier = {
+  id: string;
+  /** Nombre completo / razón social */
+  name: string;
+  rut: string;
+  address: string;
+  contactName: string;
+  phone: string;
+  email: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -239,7 +271,12 @@ export type AuditAction =
   | "PURCHASE_ORDER_CREATE"
   | "PURCHASE_ORDER_UPDATE"
   | "PURCHASE_ORDER_DELETE"
-  | "PURCHASE_ORDER_REGISTER";
+  | "PURCHASE_ORDER_REGISTER"
+  | "PROJECT_EXPENSE_ATTACHMENT_ADD"
+  | "PROJECT_EXPENSE_ATTACHMENT_DELETE"
+  | "SUPPLIER_CREATE"
+  | "SUPPLIER_UPDATE"
+  | "SUPPLIER_DELETE";
 
 export type AuditLog = {
   id: string;

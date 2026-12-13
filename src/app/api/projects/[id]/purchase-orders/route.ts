@@ -132,7 +132,10 @@ export async function POST(
   const order = await db.createPurchaseOrder({
     projectId: id,
     orderDate,
+    supplierId: parsed.data.supplierId ?? null,
     supplierName: parsed.data.supplierName,
+    supplierRut: parsed.data.supplierRut,
+    supplierAddress: parsed.data.supplierAddress,
     supplierDetails: parsed.data.supplierDetails,
     deliveryAddress: parsed.data.deliveryAddress,
     requestedBy:

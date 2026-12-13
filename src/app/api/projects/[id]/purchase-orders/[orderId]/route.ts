@@ -59,7 +59,10 @@ export async function PATCH(
   const before = { ...existing, lines: existing.lines.map((l) => ({ ...l })) };
   const order = await db.updatePurchaseOrder(orderId, {
     orderDate,
+    supplierId: parsed.data.supplierId ?? null,
     supplierName: parsed.data.supplierName,
+    supplierRut: parsed.data.supplierRut,
+    supplierAddress: parsed.data.supplierAddress,
     supplierDetails: parsed.data.supplierDetails,
     deliveryAddress: parsed.data.deliveryAddress,
     requestedBy: parsed.data.requestedBy || existing.requestedBy,

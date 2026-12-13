@@ -13,6 +13,7 @@ const NAV = [
   { href: "/materiales", label: "Lista de Materiales", icon: "▦" },
   { href: "/cotizador", label: "Cotizador", icon: "☰" },
   { href: "/gastos", label: "Gastos", icon: "◈" },
+  { href: "/proveedores", label: "Proveedores", icon: "⛟" },
   { href: "/leads/nuevo", label: "Nuevo Lead / Proyecto", icon: "+" },
   { href: "/papelera", label: "Papelera de Reciclaje", icon: "🗑" },
 ];

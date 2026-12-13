@@ -7,6 +7,7 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
+import { notifyProjectHistoryChanged } from "@/components/crm/ProjectHistoryPanel";
 
 type ReferenceQuote = {
   id: string;
@@ -123,6 +124,7 @@ export function ClosedAmountEditor({
       }
       setEditing(false);
       setSavedNote("Monto actualizado. El cambio quedó en el historial.");
+      notifyProjectHistoryChanged(projectId);
       onSaved?.(parsedAmount);
     } catch {
       setError("Error de red");

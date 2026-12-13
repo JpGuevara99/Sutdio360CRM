@@ -12,9 +12,8 @@ export type UpdateClosedAmountInput = {
 };
 
 /**
- * Corrige el monto confirmado al cerrar un proyecto. Deja constancia en dos
- * lugares: una nota en el historial del proyecto (visible en la ficha) y un
- * registro de auditoría con autor y fecha.
+ * Corrige el monto confirmado al cerrar un proyecto. Queda en el historial de
+ * cambios del proyecto (registro de auditoría: no se puede editar ni borrar).
  */
 export async function updateClosedAmount(
   input: UpdateClosedAmountInput,
@@ -39,20 +38,6 @@ export async function updateClosedAmount(
 
   const before = previous == null ? "sin monto" : formatClp(previous);
   const summary = `${before} → ${formatClp(next)}`;
-  const body = [
-    `Monto de cierre corregido: ${summary}.`,
-    reason ? `Motivo: ${reason}` : null,
-    `Por: ${input.actorEmail}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  try {
-    await db.createProjectNote({ projectId: project.id, body });
-  } catch (error) {
-    console.error("updateClosedAmount: note failed", error);
-  }
-
   await recordAudit({
     action: "PROJECT_CLOSED_AMOUNT_UPDATE",
     actorEmail: input.actorEmail,

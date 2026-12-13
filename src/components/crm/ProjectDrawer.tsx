@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import {
   FollowUpControls,
@@ -210,40 +211,6 @@ export function ProjectDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  /** Tras corregir el monto: trae monto y notas nuevas sin recargar todo el panel. */
-  async function reloadNotes(id: string) {
-    try {
-      const res = await fetch(`/api/projects/${id}`);
-      const data = (await res.json()) as {
-        project?: {
-          closedAmount?: number | null;
-          projectNotes?: Array<{
-            id: string;
-            body: string;
-            createdAt: string | Date;
-          }>;
-        };
-      };
-      if (!res.ok || !data.project) return;
-      const fresh = data.project;
-      setProject((p) =>
-        p && p.id === id
-          ? {
-              ...p,
-              closedAmount: fresh.closedAmount ?? null,
-              projectNotes: (fresh.projectNotes ?? []).map((n) => ({
-                id: n.id,
-                body: n.body,
-                createdAt: new Date(n.createdAt).toISOString(),
-              })),
-            }
-          : p,
-      );
-    } catch {
-      // El monto ya quedó guardado; las notas se verán al reabrir.
-    }
-  }
-
   async function onUploadFile(event: React.ChangeEvent<HTMLInputElement>) {
     if (!project) return;
     const selected = event.target.files?.[0];
@@ -419,7 +386,11 @@ export function ProjectDrawer({
                     closedQuoteId={project.closedQuoteId}
                     label="Monto"
                     gridClassName="grid-cols-[88px_1fr]"
-                    onSaved={() => void reloadNotes(project.id)}
+                    onSaved={(amount) =>
+                      setProject((p) =>
+                        p ? { ...p, closedAmount: amount } : p,
+                      )
+                    }
                   />
                 </section>
               ) : null}
@@ -473,9 +444,18 @@ export function ProjectDrawer({
 
               <section className="space-y-2">
                 <ProjectNotesPanel
-                  key={`${project.id}-${project.projectNotes.length}`}
+                  key={project.id}
                   projectId={project.id}
                   initialNotes={project.projectNotes}
+                  compact
+                />
+              </section>
+
+              <section>
+                <ProjectHistoryPanel
+                  key={project.id}
+                  projectId={project.id}
+                  publicCode={project.publicCode}
                   compact
                 />
               </section>

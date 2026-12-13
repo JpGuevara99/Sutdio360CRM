@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ProjectClosedAmount } from "@/components/crm/ProjectClosedAmount";
+import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectFilesPanel } from "@/components/crm/ProjectFilesPanel";
 import { ProjectQuotesSection } from "@/components/crm/ProjectQuotesSection";
 import { ProjectFollowUpPanel } from "@/components/crm/ProjectFollowUpPanel";
@@ -176,13 +177,21 @@ export default async function ProjectDetailPage({
 
         <section className="rounded-xl border border-border bg-surface p-5">
           <ProjectNotesPanel
-            key={`${project.id}-${project.projectNotes?.length ?? 0}`}
+            key={project.id}
             projectId={project.id}
             initialNotes={(project.projectNotes ?? []).map((n) => ({
               id: n.id,
               body: n.body,
               createdAt: n.createdAt.toISOString(),
             }))}
+          />
+        </section>
+
+        <section className="rounded-xl border border-border bg-surface p-5">
+          <ProjectHistoryPanel
+            key={project.id}
+            projectId={project.id}
+            publicCode={project.publicCode}
           />
         </section>
 

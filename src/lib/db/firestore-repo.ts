@@ -459,6 +459,32 @@ export async function listAuditLogs(limit = 100): Promise<AuditLog[]> {
   });
 }
 
+/** Registros de auditoría de un proyecto (u otra entidad), más recientes primero. */
+export async function listAuditLogsByTarget(
+  target: string,
+  limit = 200,
+): Promise<AuditLog[]> {
+  // Solo filtro por igualdad (índice automático); se ordena en memoria.
+  const snap = await getAdminDb()
+    .collection("auditLogs")
+    .where("target", "==", target)
+    .limit(limit)
+    .get();
+  return snap.docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        action: data.action as AuditAction,
+        actorEmail: data.actorEmail ?? "",
+        target: data.target ?? null,
+        detail: data.detail ?? null,
+        createdAt: toDate(data.createdAt),
+      };
+    })
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
 export async function createFileRef(input: {
   projectId: string;
   driveFileId: string;

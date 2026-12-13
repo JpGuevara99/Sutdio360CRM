@@ -999,6 +999,17 @@ export async function listAuditLogs(limit = 100): Promise<AuditLog[]> {
     .slice(0, limit);
 }
 
+export async function listAuditLogsByTarget(
+  target: string,
+  limit = 200,
+): Promise<AuditLog[]> {
+  const store = await load();
+  return store.auditLogs
+    .filter((log) => log.target === target)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, limit);
+}
+
 export async function createFileRef(input: {
   projectId: string;
   driveFileId: string;

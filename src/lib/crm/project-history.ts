@@ -1,0 +1,44 @@
+import { recordAudit } from "@/lib/crm/audit";
+import type { AuditAction, PipelineStage } from "@/lib/crm/types";
+
+/** Acciones que se muestran en el historial de cambios del proyecto. */
+export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
+  PROJECT_CLOSE: "Cierre",
+  PROJECT_CLOSED_AMOUNT_UPDATE: "Monto de cierre",
+  PROJECT_STAGE_CHANGE: "Cambio de etapa",
+  PROJECT_TRASH: "Enviado a la papelera",
+  TRASH_RESTORE: "Restaurado de la papelera",
+};
+
+function stageName(
+  stages: Array<Pick<PipelineStage, "id" | "name">>,
+  id: string | null,
+): string {
+  if (!id) return "sin etapa";
+  return stages.find((stage) => stage.id === id)?.name ?? "etapa eliminada";
+}
+
+/** Deja en el historial los proyectos que cambiaron de etapa. Nunca lanza. */
+export async function recordStageChanges(input: {
+  actorEmail: string;
+  stages: Array<Pick<PipelineStage, "id" | "name">>;
+  changes: Array<{
+    projectId: string;
+    publicCode: string;
+    from: string | null;
+    to: string | null;
+  }>;
+}): Promise<void> {
+  await Promise.all(
+    input.changes
+      .filter((change) => change.from !== change.to)
+      .map((change) =>
+        recordAudit({
+          action: "PROJECT_STAGE_CHANGE",
+          actorEmail: input.actorEmail,
+          target: change.projectId,
+          detail: `${change.publicCode}: ${stageName(input.stages, change.from)} → ${stageName(input.stages, change.to)}`,
+        }),
+      ),
+  );
+}

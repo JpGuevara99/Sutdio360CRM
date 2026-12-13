@@ -7,12 +7,14 @@ import { PageBody } from "@/components/crm/PageBody";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
+import { ProjectClosedAmount } from "@/components/crm/ProjectClosedAmount";
+import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectFilesPanel } from "@/components/crm/ProjectFilesPanel";
 import { ProjectQuotesSection } from "@/components/crm/ProjectQuotesSection";
 import { ProjectFollowUpPanel } from "@/components/crm/ProjectFollowUpPanel";
 import { ClientEditForm } from "@/components/crm/ClientEditForm";
 import { DeleteEntityAction } from "@/components/crm/DeleteEntityAction";
-import { VISIT_SOURCE_LABELS, clientFullName, formatClp } from "@/lib/crm/labels";
+import { VISIT_SOURCE_LABELS, clientFullName } from "@/lib/crm/labels";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import { requirePageSession } from "@/lib/auth/require-page-session";
@@ -141,13 +143,10 @@ export default async function ProjectDetailPage({
                 label="Finalización"
                 value={formatInTimeZone(project.closedAt, TZ, "dd/MM/yyyy")}
               />
-              <Row
-                label="Monto"
-                value={
-                  project.closedAmount != null
-                    ? formatClp(project.closedAmount)
-                    : "—"
-                }
+              <ProjectClosedAmount
+                projectId={project.id}
+                closedAmount={project.closedAmount}
+                closedQuoteId={project.closedQuoteId}
               />
               <Row
                 label="Cotización"
@@ -185,6 +184,14 @@ export default async function ProjectDetailPage({
               body: n.body,
               createdAt: n.createdAt.toISOString(),
             }))}
+          />
+        </section>
+
+        <section className="rounded-xl border border-border bg-surface p-5">
+          <ProjectHistoryPanel
+            key={project.id}
+            projectId={project.id}
+            publicCode={project.publicCode}
           />
         </section>
 

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import { closeProject } from "@/lib/crm/close-project";
+import { recordAudit } from "@/lib/crm/audit";
+import { formatClp } from "@/lib/crm/labels";
 
 const bodySchema = z.object({
   outcome: z.enum(["APROBADO", "RECHAZADO"]),
@@ -54,6 +56,17 @@ export async function POST(
       quoteId: parsed.data.quoteId ?? null,
       amount: parsed.data.amount ?? null,
       closedAt,
+    });
+    await recordAudit({
+      action: "PROJECT_CLOSE",
+      actorEmail: session.email,
+      target: project.id,
+      detail: [
+        `${project.publicCode}: cerrado como ${parsed.data.outcome === "APROBADO" ? "Aprobado" : "Rechazado"}`,
+        project.closedAmount != null
+          ? `monto ${formatClp(project.closedAmount)}`
+          : "sin monto",
+      ].join(" · "),
     });
     return NextResponse.json({ project });
   } catch (error) {

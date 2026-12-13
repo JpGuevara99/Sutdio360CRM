@@ -10,6 +10,7 @@ import {
   formatDecimalInput,
   parseDecimalNumber,
 } from "@/lib/crm/labels";
+import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import type {
   ExpenseDashboard,
@@ -543,6 +544,7 @@ export function ProjectExpensesClient({
           onAdd={() => openAdd(selectedRow.projectId)}
           onEdit={openEdit}
           onDelete={setDeletingExpense}
+          onClosedAmountSaved={load}
         />
       ) : null}
 
@@ -763,6 +765,7 @@ function ExpenseHistoryPanel({
   onAdd,
   onEdit,
   onDelete,
+  onClosedAmountSaved,
 }: {
   row: ExpenseProjectRow | ExecutionExpenseProjectRow;
   expenses: SerializedExpense[];
@@ -770,6 +773,7 @@ function ExpenseHistoryPanel({
   onAdd: () => void;
   onEdit: (expense: SerializedExpense) => void;
   onDelete: (expense: SerializedExpense) => void;
+  onClosedAmountSaved: () => Promise<void>;
 }) {
   return (
     <>
@@ -801,12 +805,13 @@ function ExpenseHistoryPanel({
         </header>
         <div className="space-y-3 border-b border-border px-5 py-4 text-sm">
           {row.kind === "closed" ? (
-            <p className="flex justify-between gap-3">
-              <span className="text-muted">Monto de cierre</span>
-              <span className="tabular-nums">
-                {formatClp(row.closedAmount)}
-              </span>
-            </p>
+            <ClosedAmountEditor
+              key={row.projectId}
+              projectId={row.projectId}
+              closedAmount={row.closedAmount}
+              closedQuoteId={row.closedQuoteId}
+              onSaved={() => void onClosedAmountSaved()}
+            />
           ) : (
             <p className="flex justify-between gap-3">
               <span className="text-muted">Presupuesto aprobado</span>
@@ -911,3 +916,4 @@ function ExpenseHistoryPanel({
     </>
   );
 }
+

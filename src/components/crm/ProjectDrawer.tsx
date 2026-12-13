@@ -6,6 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
+import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import {
   FollowUpControls,
@@ -18,6 +19,7 @@ import type {
   FileRef,
   FollowUpSettings,
   PipelineStage,
+  ProjectClosingOutcome,
   ProjectStatus,
   Visit,
   VisitSource,
@@ -36,6 +38,10 @@ type ProjectDetail = {
   followUpLastAt: string | null;
   followUpNextNumber: number | null;
   followUpNextAt: string | null;
+  closedAt: string | null;
+  closingOutcome: ProjectClosingOutcome | null;
+  closedAmount: number | null;
+  closedQuoteId: string | null;
   client: Client;
   files: FileRef[];
   projectNotes: Array<{
@@ -103,6 +109,10 @@ export function ProjectDrawer({
           followUpLastAt?: string | Date | null;
           followUpNextNumber?: number | null;
           followUpNextAt?: string | Date | null;
+          closedAt?: string | Date | null;
+          closingOutcome?: ProjectClosingOutcome | null;
+          closedAmount?: number | null;
+          closedQuoteId?: string | null;
           client: Client;
           files?: FileRef[];
           projectNotes?: Array<{
@@ -146,6 +156,12 @@ export function ProjectDrawer({
             ? nextAt
             : new Date(nextAt).toISOString()
           : null,
+        closedAt: data.project.closedAt
+          ? new Date(data.project.closedAt).toISOString()
+          : null,
+        closingOutcome: data.project.closingOutcome ?? null,
+        closedAmount: data.project.closedAmount ?? null,
+        closedQuoteId: data.project.closedQuoteId ?? null,
         client: data.project.client,
         files: data.project.files ?? [],
         projectNotes: (data.project.projectNotes ?? []).map((n) => ({
@@ -193,6 +209,40 @@ export function ProjectDrawer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  /** Tras corregir el monto: trae monto y notas nuevas sin recargar todo el panel. */
+  async function reloadNotes(id: string) {
+    try {
+      const res = await fetch(`/api/projects/${id}`);
+      const data = (await res.json()) as {
+        project?: {
+          closedAmount?: number | null;
+          projectNotes?: Array<{
+            id: string;
+            body: string;
+            createdAt: string | Date;
+          }>;
+        };
+      };
+      if (!res.ok || !data.project) return;
+      const fresh = data.project;
+      setProject((p) =>
+        p && p.id === id
+          ? {
+              ...p,
+              closedAmount: fresh.closedAmount ?? null,
+              projectNotes: (fresh.projectNotes ?? []).map((n) => ({
+                id: n.id,
+                body: n.body,
+                createdAt: new Date(n.createdAt).toISOString(),
+              })),
+            }
+          : p,
+      );
+    } catch {
+      // El monto ya quedó guardado; las notas se verán al reabrir.
+    }
+  }
 
   async function onUploadFile(event: React.ChangeEvent<HTMLInputElement>) {
     if (!project) return;
@@ -339,6 +389,41 @@ export function ProjectDrawer({
                 />
               </section>
 
+              {project.closedAt ? (
+                <section className="space-y-2 text-sm">
+                  <h3 className="font-medium text-foreground">Cierre</h3>
+                  <dl className="space-y-1.5 text-muted-strong">
+                    <Row
+                      label="Conclusión"
+                      value={
+                        project.closingOutcome === "APROBADO"
+                          ? "Aprobado"
+                          : project.closingOutcome === "RECHAZADO"
+                            ? "Rechazado"
+                            : "—"
+                      }
+                    />
+                    <Row
+                      label="Fecha"
+                      value={formatInTimeZone(
+                        new Date(project.closedAt),
+                        TZ,
+                        "dd/MM/yyyy",
+                      )}
+                    />
+                  </dl>
+                  <ClosedAmountEditor
+                    key={project.id}
+                    projectId={project.id}
+                    closedAmount={project.closedAmount}
+                    closedQuoteId={project.closedQuoteId}
+                    label="Monto"
+                    gridClassName="grid-cols-[88px_1fr]"
+                    onSaved={() => void reloadNotes(project.id)}
+                  />
+                </section>
+              ) : null}
+
               <section className="space-y-2 text-sm">
                 <h3 className="font-medium text-foreground">Cliente</h3>
                 <dl className="space-y-1.5 text-muted-strong">
@@ -388,7 +473,7 @@ export function ProjectDrawer({
 
               <section className="space-y-2">
                 <ProjectNotesPanel
-                  key={project.id}
+                  key={`${project.id}-${project.projectNotes.length}`}
                   projectId={project.id}
                   initialNotes={project.projectNotes}
                   compact

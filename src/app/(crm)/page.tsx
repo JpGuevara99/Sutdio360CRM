@@ -3,7 +3,11 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { DashboardClient } from "@/components/crm/DashboardClient";
-import { buildDashboardMetrics } from "@/lib/crm/dashboard-metrics";
+import {
+  buildDashboardMetrics,
+  countProjectsWithStatus,
+  loadDashboardQuotes,
+} from "@/lib/crm/dashboard-metrics";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db, usingFirestore } from "@/lib/db";
@@ -24,12 +28,14 @@ export default async function DashboardPage() {
   const rangeFrom = fromZonedTime(startOfDay(fromZoned), TZ);
   const rangeTo = dayEnd;
 
-  const [visitsToday, reservados, projects, quotes] = await Promise.all([
+  // "Reservados" sale de la lista de proyectos ya cargada, y solo se leen las
+  // cotizaciones modificadas dentro del rango.
+  const [visitsToday, projects, quotes] = await Promise.all([
     db.countVisitsBetween(dayStart, dayEnd),
-    db.countProjectsByStatus("RESERVADO"),
     db.listProjects(),
-    db.listAllQuotes(),
+    loadDashboardQuotes(db, rangeFrom),
   ]);
+  const reservados = countProjectsWithStatus(projects, "RESERVADO");
 
   // Las métricas solo miran cotizaciones con estado comercial, y los costos
   // vienen guardados en cada una: no hace falta leer sus líneas.

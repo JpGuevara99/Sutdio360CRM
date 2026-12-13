@@ -18,6 +18,7 @@ import {
   isLaborCategory,
   isLogisticsCategory,
 } from "@/lib/crm/quote-summary";
+import { PURCHASE_ORDER_REQUESTER } from "@/lib/crm/company";
 import { db } from "@/lib/db";
 import type { PurchaseOrderLine } from "@/lib/crm/types";
 
@@ -87,7 +88,7 @@ export async function GET(
     defaults: {
       // Solo la dirección: el nombre del cliente no va en la orden.
       deliveryAddress: client.address?.trim() ?? "",
-      requestedBy: session.displayName?.trim() || session.email,
+      requestedBy: PURCHASE_ORDER_REQUESTER,
     },
   });
 }
@@ -137,10 +138,7 @@ export async function POST(
     supplierDetails: parsed.data.supplierDetails,
     deliveryAddress: parsed.data.deliveryAddress,
     deliveryMode: parsed.data.deliveryMode,
-    requestedBy:
-      parsed.data.requestedBy ||
-      session.displayName?.trim() ||
-      session.email,
+    requestedBy: parsed.data.requestedBy || PURCHASE_ORDER_REQUESTER,
     deliveryDate: parseDay(parsed.data.deliveryDate),
     notes: parsed.data.notes,
     lines: parsed.data.lines,

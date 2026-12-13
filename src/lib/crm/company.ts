@@ -8,6 +8,8 @@ export const COMPANY_OFFICE_ADDRESS_LINES = [
   "San Antonio 19, Oficina 702",
   "8320000 Santiago, Región Metropolitana",
 ];
+/** Solicitante por defecto de las órdenes de compra. */
+export const PURCHASE_ORDER_REQUESTER = "Luis Guevara";
 export const QUOTE_VALIDITY_DAYS = 10;
 export const QUOTE_PAYMENT_METHODS = "Transferencia / Débito";
 

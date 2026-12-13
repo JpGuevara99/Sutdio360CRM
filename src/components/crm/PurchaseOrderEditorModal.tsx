@@ -122,6 +122,7 @@ export function PurchaseOrderEditorModal({
   const [materials, setMaterials] = useState<Material[] | null>(null);
   const [categories, setCategories] = useState<MaterialCategory[]>([]);
   const [query, setQuery] = useState("");
+  const [showCatalog, setShowCatalog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -217,17 +218,36 @@ export function PurchaseOrderEditorModal({
     setQuery("");
   }
 
-  function addFromQuote() {
-    const source = context?.sourceQuote;
-    if (!source) return;
+  const quoteLines = context?.sourceQuote?.lines ?? [];
+
+  function isQuoteLineSelected(line: PurchaseOrderLine) {
+    return lines.some((l) =>
+      line.materialId ? l.materialId === line.materialId : l.name === line.name,
+    );
+  }
+
+  function toggleQuoteLine(line: PurchaseOrderLine) {
+    setLines((prev) =>
+      isQuoteLineSelected(line)
+        ? prev.filter((l) =>
+            line.materialId
+              ? l.materialId !== line.materialId
+              : l.name !== line.name,
+          )
+        : [...prev, toEditable(line)],
+    );
+  }
+
+  function selectAllQuoteLines() {
     setLines((prev) => {
       const next = [...prev];
-      for (const line of source.lines) {
-        const existing = line.materialId
-          ? next.find((l) => l.materialId === line.materialId)
-          : null;
-        if (existing) continue;
-        next.push(toEditable(line));
+      for (const line of quoteLines) {
+        const exists = next.some((l) =>
+          line.materialId
+            ? l.materialId === line.materialId
+            : l.name === line.name,
+        );
+        if (!exists) next.push(toEditable(line));
       }
       return next;
     });
@@ -507,22 +527,75 @@ export function PurchaseOrderEditorModal({
             </div>
           </div>
 
+          {context?.sourceQuote && quoteLines.length > 0 ? (
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-medium text-foreground">
+                    Materiales de la {context.sourceQuote.label}
+                  </h4>
+                  <p className="text-xs text-muted">
+                    Marca lo que va en esta orden. La cantidad parte con la de
+                    la cotización y puedes cambiarla abajo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={selectAllQuoteLines}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-primary-text hover:bg-primary-soft"
+                >
+                  Marcar todos
+                </button>
+              </div>
+              <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                {quoteLines.map((line) => {
+                  const checked = isQuoteLineSelected(line);
+                  return (
+                    <li key={line.materialId ?? line.name}>
+                      <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-hover">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleQuoteLine(line)}
+                          className="h-4 w-4 accent-[#1a73e8]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-foreground">
+                            {line.name}
+                          </span>
+                          <span className="block truncate text-xs text-muted">
+                            {line.categoryName}
+                          </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-xs text-muted-strong">
+                          {formatQty(line.quantity)} {shortUnitLabel(line.unit)}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted">
+              Este proyecto no tiene una cotización aprobada con materiales:
+              búscalos en la lista de materiales.
+            </p>
+          )}
+
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-sm font-medium text-foreground">
-                Materiales ({lines.length})
+                En esta orden ({lines.length})
               </h4>
               <div className="flex flex-wrap gap-2">
-                {context?.sourceQuote && context.sourceQuote.lines.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={addFromQuote}
-                    className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-primary-text hover:bg-primary-soft"
-                    title="Agrega los materiales de la cotización aprobada con sus cantidades"
-                  >
-                    + Desde {context.sourceQuote.label}
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setShowCatalog((v) => !v)}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-strong hover:bg-hover"
+                >
+                  {showCatalog ? "Ocultar búsqueda" : "+ Otro material"}
+                </button>
                 <button
                   type="button"
                   onClick={addFreeLine}
@@ -533,6 +606,7 @@ export function PurchaseOrderEditorModal({
               </div>
             </div>
 
+            {showCatalog || !context?.sourceQuote || quoteLines.length === 0 ? (
             <div className="relative">
               <input
                 value={query}
@@ -576,12 +650,13 @@ export function PurchaseOrderEditorModal({
                 </p>
               ) : null}
             </div>
+            ) : null}
 
             {lines.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">
-                Busca materiales en la lista
-                {context?.sourceQuote ? " o agrégalos desde la cotización" : ""}
-                .
+                {context?.sourceQuote && quoteLines.length > 0
+                  ? "Marca arriba los materiales de la cotización que van en esta orden."
+                  : "Busca materiales en la lista."}
               </p>
             ) : (
               <div className="overflow-hidden rounded-lg border border-border">

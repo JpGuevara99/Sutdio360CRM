@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { formatClp, formatQty } from "@/lib/crm/labels";
-import { formatChileAddress } from "@/lib/crm/chile-address";
-import { COMPANY_EMAIL, formatCompanyFooter } from "@/lib/crm/company";
+import {
+  COMPANY_EMAIL,
+  COMPANY_OFFICE_ADDRESS_LINES,
+  formatCompanyFooter,
+} from "@/lib/crm/company";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import {
   PURCHASE_ORDER_STATUS_LABELS,
@@ -40,7 +43,6 @@ export function PurchaseOrderPrintView({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const companyAddress = formatChileAddress(companySettings?.commercialAddress);
   const companyPhone = companySettings?.phone?.trim() ?? "";
   const footer = formatCompanyFooter(companySettings);
   const groups = groupPurchaseOrderLines(order.lines).reduce<
@@ -139,7 +141,9 @@ export function PurchaseOrderPrintView({
               className="h-12 w-auto object-contain object-left"
             />
             <div className="mt-3 space-y-0.5 text-[13px] text-neutral-600">
-              {companyAddress ? <p>{companyAddress}</p> : null}
+              {COMPANY_OFFICE_ADDRESS_LINES.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
               {companyPhone ? <p>Teléfono: {companyPhone}</p> : null}
               <p>{COMPANY_EMAIL}</p>
             </div>
@@ -156,12 +160,6 @@ export function PurchaseOrderPrintView({
             </p>
           </div>
         </header>
-
-        <p className="mt-5 max-w-md text-[13px] text-neutral-800">
-          El número de esta orden debe figurar en toda la correspondencia,
-          guías de despacho y facturas relacionadas:
-        </p>
-        <p className="mt-1 text-sm font-bold">N° DE O/C: {order.code}</p>
 
         <section className="mt-6 grid grid-cols-2 gap-6 text-[13px] leading-snug">
           <div>

@@ -3,10 +3,10 @@ import { formatInTimeZone } from "date-fns-tz";
 import type { CompanySettings, Project, PurchaseOrder } from "@/lib/crm/types";
 import { formatQty } from "@/lib/crm/labels";
 import { formatEntityCode } from "@/lib/crm/project-codes";
-import { formatChileAddress } from "@/lib/crm/chile-address";
 import {
   COMPANY_EMAIL,
   COMPANY_NAME,
+  COMPANY_OFFICE_ADDRESS_LINES,
   formatCompanyFooter,
 } from "@/lib/crm/company";
 import {
@@ -152,7 +152,7 @@ export async function buildPurchaseOrderPdfBuffer(options: {
   );
 
   const companyLines = [
-    formatChileAddress(companySettings?.commercialAddress) || null,
+    ...COMPANY_OFFICE_ADDRESS_LINES,
     companySettings?.phone?.trim() ? `Teléfono: ${companySettings.phone.trim()}` : null,
     COMPANY_EMAIL,
   ].filter((v): v is string => Boolean(v));
@@ -162,19 +162,7 @@ export async function buildPurchaseOrderPdfBuffer(options: {
   }
   y = Math.min(y, PAGE_H - MARGIN - 92);
 
-  y -= 8;
-  const notice = wrapPdfText(
-    font,
-    "El número de esta orden debe figurar en toda la correspondencia, guías de despacho y facturas relacionadas:",
-    9,
-    CONTENT_W * 0.62,
-  );
-  for (const row of notice) {
-    text(row, MARGIN, y, 9, false, ink);
-    y -= 12;
-  }
-  text(`N° DE O/C: ${code}`, MARGIN, y - 2, 10, true);
-  y -= 26;
+  y -= 18;
 
   // ── Para / Enviar a ──
   const colW = CONTENT_W / 2 - 10;

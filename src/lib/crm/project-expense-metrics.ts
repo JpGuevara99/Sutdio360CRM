@@ -68,6 +68,14 @@ export type SerializedExpense = {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: string;
+  invoiceNumber: string;
+  attachments: Array<{
+    driveFileId: string;
+    name: string;
+    mimeType: string | null;
+    webViewLink: string | null;
+    uploadedAt: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 };
@@ -146,6 +154,11 @@ export function serializeExpense(expense: ProjectExpense): SerializedExpense {
     description: expense.description,
     category: expense.category,
     expenseDate: expense.expenseDate.toISOString(),
+    invoiceNumber: expense.invoiceNumber ?? "",
+    attachments: (expense.attachments ?? []).map((a) => ({
+      ...a,
+      uploadedAt: a.uploadedAt.toISOString(),
+    })),
     createdAt: expense.createdAt.toISOString(),
     updatedAt: expense.updatedAt.toISOString(),
   };

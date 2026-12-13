@@ -16,6 +16,8 @@ import type {
   MaterialUnit,
   PipelineStage,
   Project,
+  PurchaseOrder,
+  Supplier,
   ProjectExpense,
   ProjectExpenseCategory,
   ProjectNote,
@@ -64,6 +66,9 @@ type StoreShape = {
   auditLogs: AuditLog[];
   projectNotes: ProjectNote[];
   projectExpenses: ProjectExpense[];
+  purchaseOrders: PurchaseOrder[];
+  purchaseOrderValue: number;
+  suppliers: Supplier[];
   quotes: Quote[];
   quoteLines: QuoteLine[];
   staff: StaffUser[];
@@ -109,6 +114,9 @@ function emptyStore(): StoreShape {
     auditLogs: [],
     projectNotes: [],
     projectExpenses: [],
+    purchaseOrders: [],
+    purchaseOrderValue: 0,
+    suppliers: [],
     quotes: [],
     quoteLines: [],
     staff: [],
@@ -220,9 +228,34 @@ async function load(): Promise<StoreShape> {
       description: String(e.description ?? ""),
       category: e.category ?? "OTROS",
       expenseDate: new Date(e.expenseDate ?? e.createdAt),
+      invoiceNumber: String(e.invoiceNumber ?? ""),
+      attachments: (e.attachments ?? []).map((a) => ({
+        ...a,
+        uploadedAt: new Date(a.uploadedAt),
+      })),
       createdAt: new Date(e.createdAt),
       updatedAt: new Date(e.updatedAt ?? e.createdAt),
     }));
+    parsed.suppliers = (parsed.suppliers ?? []).map((s) => ({
+      ...s,
+      createdAt: new Date(s.createdAt),
+      updatedAt: new Date(s.updatedAt ?? s.createdAt),
+    }));
+    parsed.purchaseOrders = (parsed.purchaseOrders ?? []).map((o) => ({
+      ...o,
+      supplierId: o.supplierId ?? null,
+      deliveryMode: o.deliveryMode === "RETIRO" ? "RETIRO" : "DESPACHO",
+      supplierRut: o.supplierRut ?? "",
+      supplierAddress: o.supplierAddress ?? "",
+      invoiceNumber: o.invoiceNumber ?? "",
+      lines: o.lines ?? [],
+      orderDate: new Date(o.orderDate ?? o.createdAt),
+      deliveryDate: o.deliveryDate ? new Date(o.deliveryDate) : null,
+      registeredAt: o.registeredAt ? new Date(o.registeredAt) : null,
+      createdAt: new Date(o.createdAt),
+      updatedAt: new Date(o.updatedAt ?? o.createdAt),
+    }));
+    parsed.purchaseOrderValue = Number(parsed.purchaseOrderValue ?? 0);
     parsed.quotes = (parsed.quotes ?? []).map((q) => ({
       ...q,
       quoteCode:
@@ -681,6 +714,9 @@ export async function hardDeleteProject(id: string): Promise<void> {
   store.projectExpenses = store.projectExpenses.filter(
     (e) => e.projectId !== id,
   );
+  store.purchaseOrders = store.purchaseOrders.filter(
+    (o) => o.projectId !== id,
+  );
   store.visits = store.visits.filter((v) => v.projectId !== id);
   store.files = store.files.filter((f) => f.projectId !== id);
   store.projects = store.projects.filter((p) => p.id !== id);
@@ -915,6 +951,7 @@ export async function createProjectExpense(input: {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  invoiceNumber?: string;
 }): Promise<ProjectExpense> {
   const store = await load();
   const now = new Date();
@@ -925,6 +962,8 @@ export async function createProjectExpense(input: {
     description: input.description.trim(),
     category: input.category,
     expenseDate: input.expenseDate,
+    invoiceNumber: (input.invoiceNumber ?? "").trim(),
+    attachments: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -936,7 +975,15 @@ export async function createProjectExpense(input: {
 export async function updateProjectExpense(
   expenseId: string,
   data: Partial<
-    Pick<ProjectExpense, "amount" | "description" | "category" | "expenseDate">
+    Pick<
+      ProjectExpense,
+      | "amount"
+      | "description"
+      | "category"
+      | "expenseDate"
+      | "invoiceNumber"
+      | "attachments"
+    >
   >,
 ): Promise<ProjectExpense> {
   const store = await load();
@@ -946,6 +993,12 @@ export async function updateProjectExpense(
   if (data.description !== undefined) expense.description = data.description.trim();
   if (data.category !== undefined) expense.category = data.category;
   if (data.expenseDate !== undefined) expense.expenseDate = data.expenseDate;
+  if (data.invoiceNumber !== undefined) {
+    expense.invoiceNumber = data.invoiceNumber.trim();
+  }
+  if (data.attachments !== undefined) {
+    expense.attachments = data.attachments.map((a) => ({ ...a }));
+  }
   expense.updatedAt = new Date();
   await save(store);
   return expense;
@@ -1900,4 +1953,164 @@ export async function cloneQuoteToProject(input: {
   store.quoteLines.push(...lines);
   await save(store);
   return { ...quote, lines };
+}
+
+export type PurchaseOrderInput = Pick<
+  PurchaseOrder,
+  | "orderDate"
+  | "supplierId"
+  | "supplierName"
+  | "supplierRut"
+  | "supplierAddress"
+  | "supplierDetails"
+  | "deliveryAddress"
+  | "deliveryMode"
+  | "requestedBy"
+  | "deliveryDate"
+  | "notes"
+  | "lines"
+>;
+
+export type PurchaseOrderPatch = Partial<
+  PurchaseOrderInput &
+    Pick<
+      PurchaseOrder,
+      | "status"
+      | "expenseId"
+      | "actualAmount"
+      | "registeredAt"
+      | "invoiceNumber"
+    >
+>;
+
+export async function listPurchaseOrdersByProject(
+  projectId: string,
+): Promise<PurchaseOrder[]> {
+  const store = await load();
+  return store.purchaseOrders
+    .filter((o) => o.projectId === projectId)
+    .sort((a, b) => b.number - a.number);
+}
+
+export async function getPurchaseOrderById(
+  orderId: string,
+): Promise<PurchaseOrder | null> {
+  const store = await load();
+  return store.purchaseOrders.find((o) => o.id === orderId) ?? null;
+}
+
+export async function findPurchaseOrderByExpenseId(
+  expenseId: string,
+): Promise<PurchaseOrder | null> {
+  const store = await load();
+  return store.purchaseOrders.find((o) => o.expenseId === expenseId) ?? null;
+}
+
+export async function createPurchaseOrder(
+  input: PurchaseOrderInput & { projectId: string },
+): Promise<PurchaseOrder> {
+  const store = await load();
+  store.purchaseOrderValue += 1;
+  const now = new Date();
+  const order: PurchaseOrder = {
+    id: createId("oc"),
+    projectId: input.projectId,
+    number: store.purchaseOrderValue,
+    status: "PENDIENTE",
+    orderDate: input.orderDate,
+    supplierId: input.supplierId,
+    supplierName: input.supplierName.trim(),
+    supplierRut: input.supplierRut.trim(),
+    supplierAddress: input.supplierAddress.trim(),
+    supplierDetails: input.supplierDetails.trim(),
+    deliveryAddress: input.deliveryAddress.trim(),
+    deliveryMode: input.deliveryMode,
+    requestedBy: input.requestedBy.trim(),
+    deliveryDate: input.deliveryDate,
+    notes: input.notes.trim(),
+    lines: input.lines.map((line) => ({ ...line })),
+    expenseId: null,
+    actualAmount: null,
+    invoiceNumber: "",
+    registeredAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.purchaseOrders.push(order);
+  await save(store);
+  return { ...order };
+}
+
+export async function updatePurchaseOrder(
+  orderId: string,
+  data: PurchaseOrderPatch,
+): Promise<PurchaseOrder> {
+  const store = await load();
+  const index = store.purchaseOrders.findIndex((o) => o.id === orderId);
+  if (index < 0) throw new Error("Purchase order not found");
+  const patch = Object.fromEntries(
+    Object.entries(data).filter(([, value]) => value !== undefined),
+  ) as PurchaseOrderPatch;
+  const next: PurchaseOrder = {
+    ...store.purchaseOrders[index],
+    ...patch,
+    updatedAt: new Date(),
+  };
+  store.purchaseOrders[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deletePurchaseOrder(orderId: string): Promise<void> {
+  const store = await load();
+  store.purchaseOrders = store.purchaseOrders.filter((o) => o.id !== orderId);
+  await save(store);
+}
+
+export type SupplierInput = Pick<
+  Supplier,
+  "name" | "rut" | "address" | "contactName" | "phone" | "email"
+>;
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  const store = await load();
+  return [...store.suppliers].sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function getSupplierById(id: string): Promise<Supplier | null> {
+  const store = await load();
+  return store.suppliers.find((s) => s.id === id) ?? null;
+}
+
+export async function createSupplier(input: SupplierInput): Promise<Supplier> {
+  const store = await load();
+  const now = new Date();
+  const supplier: Supplier = {
+    id: createId("sup"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.suppliers.push(supplier);
+  await save(store);
+  return { ...supplier };
+}
+
+export async function updateSupplier(
+  id: string,
+  input: SupplierInput,
+): Promise<Supplier> {
+  const store = await load();
+  const index = store.suppliers.findIndex((s) => s.id === id);
+  if (index < 0) throw new Error("Supplier not found");
+  const next = { ...store.suppliers[index], ...input, updatedAt: new Date() };
+  store.suppliers[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  const store = await load();
+  store.suppliers = store.suppliers.filter((s) => s.id !== id);
+  await save(store);
 }

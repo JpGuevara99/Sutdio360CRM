@@ -9,6 +9,12 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   PROJECT_EXPENSE_CREATE: "Gasto agregado",
   PROJECT_EXPENSE_UPDATE: "Gasto editado",
   PROJECT_EXPENSE_DELETE: "Gasto eliminado",
+  PURCHASE_ORDER_CREATE: "Orden de compra creada",
+  PURCHASE_ORDER_UPDATE: "Orden de compra editada",
+  PURCHASE_ORDER_DELETE: "Orden de compra eliminada",
+  PURCHASE_ORDER_REGISTER: "Orden de compra registrada como gasto",
+  PROJECT_EXPENSE_ATTACHMENT_ADD: "Comprobante adjuntado",
+  PROJECT_EXPENSE_ATTACHMENT_DELETE: "Comprobante quitado",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

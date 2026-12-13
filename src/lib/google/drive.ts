@@ -111,6 +111,30 @@ export async function moveDriveFolder(options: {
   });
 }
 
+/** Busca una subcarpeta por nombre dentro de `parentId`; si no existe, la crea. */
+export async function findOrCreateChildFolder(options: {
+  parentId: string;
+  name: string;
+}): Promise<{ folderId: string; folderUrl: string }> {
+  const drive = getDriveClient();
+  const escaped = options.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const res = await drive.files.list({
+    q: `'${options.parentId}' in parents and name = '${escaped}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: "files(id, webViewLink)",
+    pageSize: 1,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+  });
+  const existing = res.data.files?.[0];
+  if (existing?.id) {
+    return {
+      folderId: existing.id,
+      folderUrl: folderUrlFromId(existing.id, existing.webViewLink),
+    };
+  }
+  return createFolder({ name: options.name, parentId: options.parentId });
+}
+
 export async function trashDriveFile(fileId: string): Promise<void> {
   const drive = getDriveClient();
   await drive.files.update({

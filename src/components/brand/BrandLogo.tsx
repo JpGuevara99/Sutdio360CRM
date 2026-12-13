@@ -16,13 +16,13 @@ type BrandLogoProps = {
 };
 
 const SIZES = {
-  sm: { width: 120, height: 39, className: "h-7 w-auto" },
-  md: { width: 180, height: 58, className: "h-9 w-auto" },
-  lg: { width: 260, height: 84, className: "h-12 w-auto" },
+  sm: { width: 120, height: 40, className: "h-7 w-auto" },
+  md: { width: 180, height: 60, className: "h-9 w-auto" },
+  lg: { width: 260, height: 87, className: "h-12 w-auto" },
 } as const;
 
 /**
- * Logo Studio360 (símbolo rojo + wordmark).
+ * Logo 360studio · Grupo 360 (símbolo rojo + wordmark + bajada).
  * En modo oscuro de la app las letras pasan a blanco; el rojo se mantiene.
  */
 export function BrandLogo({

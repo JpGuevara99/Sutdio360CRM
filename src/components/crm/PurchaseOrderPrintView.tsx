@@ -137,7 +137,7 @@ export function PurchaseOrderPrintView({
               src="/brand/studio360-logo.png"
               alt="360studio"
               width={220}
-              height={72}
+              height={74}
               className="h-12 w-auto object-contain object-left"
             />
             <div className="mt-3 space-y-0.5 text-[13px] text-neutral-600">
@@ -254,7 +254,7 @@ export function PurchaseOrderPrintView({
             <img
               src="/brand/studio360-logo.png"
               alt="360 Studio"
-              className="mx-auto mt-2.5 h-5 w-auto object-contain opacity-90"
+              className="mx-auto mt-2.5 h-6 w-auto object-contain opacity-90"
               draggable={false}
             />
           </footer>

@@ -8,6 +8,7 @@ import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
+import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import {
   FollowUpControls,
@@ -394,6 +395,14 @@ export function ProjectDrawer({
                   />
                 </section>
               ) : null}
+
+              <section>
+                <ProjectExpensesPanel
+                  key={project.id}
+                  projectId={project.id}
+                  compact
+                />
+              </section>
 
               <section className="space-y-2 text-sm">
                 <h3 className="font-medium text-foreground">Cliente</h3>

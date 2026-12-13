@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/crm/audit";
+import {
+  describeExpense,
+  describeExpenseChanges,
+} from "@/lib/crm/project-expense-audit";
 import { serializeExpense } from "@/lib/crm/project-expense-metrics";
 import { db } from "@/lib/db";
 
@@ -70,7 +75,19 @@ export async function PATCH(
     patch.expenseDate = expenseDate;
   }
 
+  // Copia: el repositorio local puede modificar el objeto en su lugar.
+  const before = { ...existing };
   const expense = await db.updateProjectExpense(expenseId, patch);
+  const changes = describeExpenseChanges(before, expense);
+  if (changes) {
+    const project = await db.getProjectById(id);
+    await recordAudit({
+      action: "PROJECT_EXPENSE_UPDATE",
+      actorEmail: session.email,
+      target: id,
+      detail: `${project?.publicCode ?? "Proyecto"}: ${changes}`,
+    });
+  }
   return NextResponse.json({ expense: serializeExpense(expense) });
 }
 
@@ -90,5 +107,12 @@ export async function DELETE(
   }
 
   await db.deleteProjectExpense(expenseId);
+  const project = await db.getProjectById(id);
+  await recordAudit({
+    action: "PROJECT_EXPENSE_DELETE",
+    actorEmail: session.email,
+    target: id,
+    detail: `${project?.publicCode ?? "Proyecto"}: ${describeExpense(existing)}`,
+  });
   return NextResponse.json({ ok: true });
 }

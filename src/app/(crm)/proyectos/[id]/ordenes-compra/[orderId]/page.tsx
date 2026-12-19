@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { PurchaseOrderPrintView } from "@/components/crm/PurchaseOrderPrintView";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import {
   formatPurchaseOrderCode,
   serializePurchaseOrder,
@@ -32,7 +32,9 @@ export default async function PurchaseOrderPreviewPage({
   return (
     <>
       <TopBar
-        title={`Orden de compra ${formatPurchaseOrderCode(order.number)} · ${formatEntityCode(project.publicCode)}`}
+        title={`Orden de compra ${formatPurchaseOrderCode(order.number)}`}
+        backHref={from === "gastos" ? "/gastos" : `/proyectos/${id}`}
+        crumbs={projectCrumbs(project.client, project)}
       />
       <PageBody className="print:p-0">
         <PurchaseOrderPrintView

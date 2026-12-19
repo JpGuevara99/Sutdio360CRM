@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BEFORE_NAVIGATE_EVENT,
+  type BeforeNavigateDetail,
+} from "@/lib/crm/nav-history";
 import { formatInTimeZone } from "date-fns-tz";
 import { MaterialPickerModal } from "@/components/crm/MaterialPickerModal";
 import {
@@ -193,6 +197,20 @@ export function QuoteBuilder({
     }
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
+  useEffect(() => {
+    // Volver / migas de la barra superior: pedir confirmación si hay cambios.
+    function onBeforeNavigate(event: Event) {
+      if (!dirtyRef.current || allowLeaveRef.current) return;
+      const href = (event as CustomEvent<BeforeNavigateDetail>).detail?.href;
+      if (!href) return;
+      event.preventDefault();
+      setLeaveHref(href);
+    }
+    window.addEventListener(BEFORE_NAVIGATE_EVENT, onBeforeNavigate);
+    return () =>
+      window.removeEventListener(BEFORE_NAVIGATE_EVENT, onBeforeNavigate);
   }, []);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { UserIcon } from "@/components/crm/UserIcon";
 import { useEffect, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { StatusBadge } from "@/components/crm/StatusBadge";
@@ -296,9 +297,14 @@ export function ProjectDrawer({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={project.status} />
-                <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text">
+                <Link
+                  href={`/clientes/${project.client.id}`}
+                  title={`Ir a la ficha del cliente · ${clientFullName(project.client)}`}
+                  className="inline-flex items-center gap-1 rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text transition hover:ring-1 hover:ring-primary"
+                >
+                  <UserIcon size={12} />
                   {formatEntityCode(project.client.leadCode)}
-                </span>
+                </Link>
                 <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-900">
                   Seg. {project.followUpCount}/{followUpSettings.count}
                 </span>
@@ -513,6 +519,16 @@ export function ProjectDrawer({
                   className="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2.5 text-sm font-medium text-primary-text transition hover:bg-primary-soft"
                 >
                   <span>Ver ficha completa</span>
+                  <span aria-hidden>→</span>
+                </Link>
+                <Link
+                  href={`/clientes/${project.client.id}`}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm text-foreground transition hover:border-primary hover:bg-primary-soft/40"
+                >
+                  <span className="flex items-center gap-2">
+                    <UserIcon />
+                    Ver ficha del cliente
+                  </span>
                   <span aria-hidden>→</span>
                 </Link>
               </div>

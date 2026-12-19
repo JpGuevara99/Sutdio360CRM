@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Sidebar } from "@/components/crm/Sidebar";
+import { NavigationTracker } from "@/components/crm/NavigationTracker";
 import { ClientMatchReviewHost } from "@/components/crm/ClientMatchReviewHost";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { getDriveRootFolderId } from "@/lib/google/auth";
@@ -24,6 +26,9 @@ export default async function CrmLayout({
         {children}
       </div>
       <ClientMatchReviewHost />
+      <Suspense fallback={null}>
+        <NavigationTracker />
+      </Suspense>
     </div>
   );
 }

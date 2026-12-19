@@ -153,6 +153,29 @@ export type ProjectExpense = {
   updatedAt: Date;
 };
 
+export type ProjectPaymentMethod =
+  | "TRANSFERENCIA"
+  | "EFECTIVO"
+  | "CHEQUE"
+  | "TARJETA"
+  | "OTRO";
+
+/**
+ * Pago (abono) que el cliente hace sobre un proyecto: pie, cuota, saldo final…
+ * Lo realmente disponible del proyecto = pagos recibidos − gastos.
+ */
+export type ProjectPayment = {
+  id: string;
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  /** Concepto: "Pie inicial", "Cuota 2", N° de transferencia… */
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /**
  * Orden de compra (pre-gasto): materiales y cantidades que se piden a un
  * proveedor, sin precios. Cuando llega la factura se registra el monto real y
@@ -271,6 +294,9 @@ export type AuditAction =
   | "PROJECT_EXPENSE_CREATE"
   | "PROJECT_EXPENSE_UPDATE"
   | "PROJECT_EXPENSE_DELETE"
+  | "PROJECT_PAYMENT_CREATE"
+  | "PROJECT_PAYMENT_UPDATE"
+  | "PROJECT_PAYMENT_DELETE"
   | "PURCHASE_ORDER_CREATE"
   | "PURCHASE_ORDER_UPDATE"
   | "PURCHASE_ORDER_DELETE"

@@ -20,6 +20,8 @@ import type {
   Supplier,
   ProjectExpense,
   ProjectExpenseCategory,
+  ProjectPayment,
+  ProjectPaymentMethod,
   ProjectNote,
   ProjectStatus,
   ProjectWithRelations,
@@ -66,6 +68,7 @@ type StoreShape = {
   auditLogs: AuditLog[];
   projectNotes: ProjectNote[];
   projectExpenses: ProjectExpense[];
+  projectPayments: ProjectPayment[];
   purchaseOrders: PurchaseOrder[];
   purchaseOrderValue: number;
   suppliers: Supplier[];
@@ -114,6 +117,7 @@ function emptyStore(): StoreShape {
     auditLogs: [],
     projectNotes: [],
     projectExpenses: [],
+    projectPayments: [],
     purchaseOrders: [],
     purchaseOrderValue: 0,
     suppliers: [],
@@ -235,6 +239,15 @@ async function load(): Promise<StoreShape> {
       })),
       createdAt: new Date(e.createdAt),
       updatedAt: new Date(e.updatedAt ?? e.createdAt),
+    }));
+    parsed.projectPayments = (parsed.projectPayments ?? []).map((p) => ({
+      ...p,
+      amount: Number(p.amount ?? 0),
+      paymentDate: new Date(p.paymentDate ?? p.createdAt),
+      method: p.method ?? "TRANSFERENCIA",
+      description: String(p.description ?? ""),
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt ?? p.createdAt),
     }));
     parsed.suppliers = (parsed.suppliers ?? []).map((s) => ({
       ...s,
@@ -714,6 +727,9 @@ export async function hardDeleteProject(id: string): Promise<void> {
   store.projectExpenses = store.projectExpenses.filter(
     (e) => e.projectId !== id,
   );
+  store.projectPayments = store.projectPayments.filter(
+    (p) => p.projectId !== id,
+  );
   store.purchaseOrders = store.purchaseOrders.filter(
     (o) => o.projectId !== id,
   );
@@ -1015,6 +1031,81 @@ export async function getProjectExpenseById(
 ): Promise<ProjectExpense | null> {
   const store = await load();
   return store.projectExpenses.find((e) => e.id === expenseId) ?? null;
+}
+
+export async function listAllProjectPayments(): Promise<ProjectPayment[]> {
+  const store = await load();
+  return [...store.projectPayments].sort(
+    (a, b) => b.paymentDate.getTime() - a.paymentDate.getTime(),
+  );
+}
+
+export async function listProjectPayments(
+  projectId: string,
+): Promise<ProjectPayment[]> {
+  const store = await load();
+  return store.projectPayments
+    .filter((p) => p.projectId === projectId)
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function createProjectPayment(input: {
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  description: string;
+}): Promise<ProjectPayment> {
+  const store = await load();
+  const now = new Date();
+  const payment: ProjectPayment = {
+    id: createId("pay"),
+    projectId: input.projectId,
+    amount: input.amount,
+    paymentDate: input.paymentDate,
+    method: input.method,
+    description: input.description.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.projectPayments.push(payment);
+  await save(store);
+  return payment;
+}
+
+export async function updateProjectPayment(
+  paymentId: string,
+  data: Partial<
+    Pick<ProjectPayment, "amount" | "paymentDate" | "method" | "description">
+  >,
+): Promise<ProjectPayment> {
+  const store = await load();
+  const payment = store.projectPayments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Payment not found");
+  if (data.amount !== undefined) payment.amount = data.amount;
+  if (data.paymentDate !== undefined) payment.paymentDate = data.paymentDate;
+  if (data.method !== undefined) payment.method = data.method;
+  if (data.description !== undefined) {
+    payment.description = data.description.trim();
+  }
+  payment.updatedAt = new Date();
+  await save(store);
+  return payment;
+}
+
+export async function deleteProjectPayment(paymentId: string): Promise<void> {
+  const store = await load();
+  store.projectPayments = store.projectPayments.filter(
+    (p) => p.id !== paymentId,
+  );
+  await save(store);
+}
+
+export async function getProjectPaymentById(
+  paymentId: string,
+): Promise<ProjectPayment | null> {
+  const store = await load();
+  return store.projectPayments.find((p) => p.id === paymentId) ?? null;
 }
 
 /** Referencia registrada en el CRM para un archivo de Drive (o null). */

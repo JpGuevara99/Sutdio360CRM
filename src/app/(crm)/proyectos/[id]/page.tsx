@@ -77,7 +77,9 @@ export default async function ProjectDetailPage({
     (a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime(),
   );
   const showExpenses =
-    expenseSummary.canAdd || expenseSummary.expenses.length > 0;
+    expenseSummary.canAdd ||
+    expenseSummary.expenses.length > 0 ||
+    expenseSummary.payments.length > 0;
 
   const sections: Array<{ id: string; label: string }> = [
     { id: "cotizaciones", label: `Cotizaciones (${quotes.length})` },
@@ -85,7 +87,7 @@ export default async function ProjectDetailPage({
       ? [
           {
             id: "gastos",
-            label: `Gastos (${expenseSummary.expenses.length})`,
+            label: `Pagos y gastos (${expenseSummary.payments.length + expenseSummary.expenses.length})`,
           },
         ]
       : []),
@@ -140,7 +142,7 @@ export default async function ProjectDetailPage({
 
         <section
           aria-label="Resumen del proyecto"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7"
         >
           <Stat
             label="Etapa"
@@ -179,34 +181,46 @@ export default async function ProjectDetailPage({
             }
           />
           <Stat
+            label="Pagado por el cliente"
+            value={formatClp(expenseSummary.totalPaid)}
+            tone={expenseSummary.totalPaid > 0 ? "good" : undefined}
+            hint={
+              expenseSummary.pendingCollection == null
+                ? `${expenseSummary.payments.length} ${expenseSummary.payments.length === 1 ? "pago" : "pagos"}`
+                : expenseSummary.pendingCollection > 0
+                  ? `Por cobrar ${formatClp(expenseSummary.pendingCollection)}`
+                  : expenseSummary.pendingCollection < 0
+                    ? `Pagado de más ${formatClp(-expenseSummary.pendingCollection)}`
+                    : "Pagado completo"
+            }
+            href={showExpenses ? "#gastos" : undefined}
+          />
+          <Stat
             label="Gastos de obra"
             value={formatClp(expenseSummary.totalExpenses)}
             hint={`${expenseSummary.expenses.length} ${expenseSummary.expenses.length === 1 ? "registro" : "registros"}`}
             href={showExpenses ? "#gastos" : undefined}
           />
           <Stat
-            label={
-              expenseSummary.kind === "execution" ? "Disponible" : "Resultado"
-            }
+            label="Disponible"
             value={
-              expenseSummary.balance != null
-                ? formatClp(expenseSummary.balance)
+              expenseSummary.kind || expenseSummary.payments.length > 0
+                ? formatClp(expenseSummary.cashAvailable)
                 : "—"
             }
             tone={
-              expenseSummary.balance == null
-                ? undefined
-                : expenseSummary.balance >= 0
+              expenseSummary.kind || expenseSummary.payments.length > 0
+                ? expenseSummary.cashAvailable >= 0
                   ? "good"
                   : "bad"
+                : undefined
             }
             hint={
-              expenseSummary.kind === "execution"
-                ? "Presupuesto aprobado − gastos"
-                : expenseSummary.kind === "closed"
-                  ? "Monto de cierre − gastos"
-                  : "Disponible al aprobar el proyecto"
+              expenseSummary.kind
+                ? "Pagado por el cliente − gastos"
+                : "Se calcula al aprobar el proyecto"
             }
+            href={showExpenses ? "#gastos" : undefined}
           />
           <Stat
             label="Visitas"

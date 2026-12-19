@@ -8,7 +8,7 @@ export default async function NewLeadPage() {
 
   return (
     <>
-      <TopBar title="Nuevo Lead / Proyecto" />
+      <TopBar title="Nuevo Lead / Proyecto" backHref="/proyectos" />
       <PageBody>
         <p className="mb-6 max-w-2xl text-sm text-muted">
           Crea el proyecto a mano: con un cliente nuevo, que recibe su propio

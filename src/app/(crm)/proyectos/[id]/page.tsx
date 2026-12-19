@@ -27,6 +27,8 @@ import {
   quoteTotalsById,
 } from "@/lib/crm/project-expense-summary";
 import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectCrumbs } from "@/lib/crm/breadcrumbs";
+import { UserIcon } from "@/components/crm/UserIcon";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
@@ -99,7 +101,11 @@ export default async function ProjectDetailPage({
 
   return (
     <>
-      <TopBar title={formatEntityCode(project.publicCode)} />
+      <TopBar
+        title={formatEntityCode(project.publicCode)}
+        backHref="/proyectos"
+        crumbs={projectCrumbs(project.client)}
+      />
       <PageBody className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -108,9 +114,16 @@ export default async function ProjectDetailPage({
                 {formatEntityCode(project.publicCode)}
               </h2>
               <StatusBadge status={project.status} />
-              <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text">
-                Cliente {formatEntityCode(project.client.leadCode)}
-              </span>
+              <Link
+                href={`/clientes/${project.client.id}`}
+                title={`Ir a la ficha del cliente · ${clientFullName(project.client)}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary-text transition hover:ring-1 hover:ring-primary"
+              >
+                <UserIcon />
+                Cliente {formatEntityCode(project.client.leadCode)} ·{" "}
+                {clientFullName(project.client)}
+                <span aria-hidden>→</span>
+              </Link>
             </div>
             <p className="text-muted">
               {project.title ?? "Proyecto sin título"}

@@ -3,6 +3,7 @@ import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { QuoteBuilder } from "@/components/crm/QuoteBuilder";
 import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
 
@@ -31,7 +32,11 @@ export default async function QuoteEditorPage({
 
   return (
     <>
-      <TopBar title={`Cotizador ${formatEntityCode(project.publicCode)}`} />
+      <TopBar
+        title={`Cotizador ${formatEntityCode(project.publicCode)}`}
+        backHref={entryFrom === "cotizador" ? "/cotizador" : `/proyectos/${id}`}
+        crumbs={projectCrumbs(project.client, project)}
+      />
       <PageBody>
         <QuoteBuilder
           project={project}

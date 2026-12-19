@@ -36,7 +36,11 @@ export default async function ClientDetailPage({
 
   return (
     <>
-      <TopBar title={clientFullName(client)} />
+      <TopBar
+        title={clientFullName(client)}
+        backHref="/clientes"
+        crumbs={[{ label: "Clientes", href: "/clientes" }]}
+      />
       <PageBody className="space-y-6">
         <section className="rounded-xl border border-border bg-surface p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">

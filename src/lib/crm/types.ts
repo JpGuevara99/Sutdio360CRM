@@ -321,6 +321,26 @@ export type RoofPurchaseRow = {
   total: number;
 };
 
+/** Imagen adjunta a una cotización (p. ej. un render de SketchUp). */
+export type QuoteImage = {
+  id: string;
+  quoteId: string;
+  projectId: string;
+  /** Texto opcional bajo la imagen en el PDF */
+  caption: string;
+  mimeType: "image/jpeg" | "image/png";
+  width: number;
+  height: number;
+  /** Tamaño en bytes del archivo */
+  size: number;
+  /** Orden dentro de la cotización (menor primero) */
+  order: number;
+  createdAt: Date;
+};
+
+/** Imagen con su contenido (base64), para el PDF y la descarga. */
+export type QuoteImageWithData = QuoteImage & { dataBase64: string };
+
 /** Resultado del optimizador guardado junto al borrador. */
 export type RoofDraftSnapshot = {
   /** Proveedor usado en el detalle */
@@ -342,6 +362,10 @@ export type RoofDraft = {
   showInQuote: boolean;
   /** Si es true, el resumen de compra en la cotización incluye proveedores y costos */
   showCostsInQuote: boolean;
+  /** Dentro del anexo: mostrar el esquema de planchas (por defecto sí) */
+  showSchemeInQuote: boolean;
+  /** Dentro del anexo: mostrar la lista de materiales (por defecto sí) */
+  showMaterialsInQuote: boolean;
   input: RoofDraftInput;
   snapshot: RoofDraftSnapshot | null;
   createdAt: Date;
@@ -424,7 +448,10 @@ export type AuditAction =
   | "ROOF_DRAFT_UPDATE"
   | "ROOF_DRAFT_DELETE"
   | "ROOF_DRAFT_LINK"
-  | "ROOF_DRAFT_QUOTE";
+  | "ROOF_DRAFT_QUOTE"
+  | "QUOTE_IMAGE_ADD"
+  | "QUOTE_IMAGE_UPDATE"
+  | "QUOTE_IMAGE_DELETE";
 
 export type AuditLog = {
   id: string;

@@ -122,9 +122,14 @@ export async function POST(
   if (payload.length > 0) {
     await db.addQuoteLines({ quoteId, materials: payload });
   }
+  const showInQuote = created ? true : draft.quoteId === quoteId ? draft.showInQuote : true;
   const updated = await db.updateRoofDraft(draft.id, {
     quoteId,
-    showInQuote: created ? true : draft.quoteId === quoteId ? draft.showInQuote : true,
+    showInQuote,
+    // Si el anexo vuelve a mostrarse sin ninguna parte visible, se muestran ambas.
+    ...(showInQuote && !draft.showSchemeInQuote && !draft.showMaterialsInQuote
+      ? { showSchemeInQuote: true, showMaterialsInQuote: true }
+      : {}),
   });
   const quote = await db.getQuoteById(quoteId);
   await recordAudit({

@@ -20,6 +20,8 @@ import type {
   Supplier,
   SupplierPrice,
   RoofDraft,
+  QuoteImage,
+  QuoteImageWithData,
   RoofOptimizerSettings,
   ProjectExpense,
   ProjectExpenseCategory,
@@ -77,6 +79,7 @@ type StoreShape = {
   suppliers: Supplier[];
   supplierPrices: SupplierPrice[];
   roofDrafts: RoofDraft[];
+  quoteImages: QuoteImageWithData[];
   roofOptimizerSettings: RoofOptimizerSettings | null;
   quotes: Quote[];
   quoteLines: QuoteLine[];
@@ -129,6 +132,7 @@ function emptyStore(): StoreShape {
     suppliers: [],
     supplierPrices: [],
     roofDrafts: [],
+    quoteImages: [],
     roofOptimizerSettings: null,
     quotes: [],
     quoteLines: [],
@@ -276,9 +280,17 @@ async function load(): Promise<StoreShape> {
       quoteId: d.quoteId ?? null,
       showInQuote: Boolean(d.showInQuote),
       showCostsInQuote: Boolean(d.showCostsInQuote),
+      showSchemeInQuote: d.showSchemeInQuote !== false,
+      showMaterialsInQuote: d.showMaterialsInQuote !== false,
       snapshot: d.snapshot ?? null,
       createdAt: new Date(d.createdAt),
       updatedAt: new Date(d.updatedAt ?? d.createdAt),
+    }));
+    parsed.quoteImages = (parsed.quoteImages ?? []).map((img) => ({
+      ...img,
+      caption: String(img.caption ?? ""),
+      order: Number(img.order ?? 0),
+      createdAt: new Date(img.createdAt),
     }));
     parsed.roofOptimizerSettings = parsed.roofOptimizerSettings
       ? {
@@ -755,6 +767,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
     (l) => !quoteIds.includes(l.quoteId),
   );
   store.quotes = store.quotes.filter((q) => q.projectId !== id);
+  store.quoteImages = store.quoteImages.filter((i) => i.projectId !== id);
   store.projectNotes = store.projectNotes.filter((n) => n.projectId !== id);
   store.projectExpenses = store.projectExpenses.filter(
     (e) => e.projectId !== id,
@@ -1931,6 +1944,7 @@ export async function deleteQuote(quoteId: string): Promise<void> {
   const store = await load();
   store.quotes = store.quotes.filter((q) => q.id !== quoteId);
   store.quoteLines = store.quoteLines.filter((l) => l.quoteId !== quoteId);
+  store.quoteImages = store.quoteImages.filter((i) => i.quoteId !== quoteId);
   await save(store);
 }
 
@@ -2299,6 +2313,8 @@ export type RoofDraftWrite = Pick<
   | "quoteId"
   | "showInQuote"
   | "showCostsInQuote"
+  | "showSchemeInQuote"
+  | "showMaterialsInQuote"
   | "input"
   | "snapshot"
 >;
@@ -2363,4 +2379,78 @@ export async function updateRoofOptimizerSettings(
   store.roofOptimizerSettings = { slots: { ...slots }, updatedAt: new Date() };
   await save(store);
   return { ...store.roofOptimizerSettings };
+}
+
+// Imágenes de la cotización ------------------------------------------------
+
+function withoutData(image: QuoteImageWithData): QuoteImage {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { dataBase64, ...rest } = image;
+  return { ...rest };
+}
+
+function sortQuoteImages<T extends QuoteImage>(list: T[]): T[] {
+  return list.sort(
+    (a, b) => a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+export async function listQuoteImages(quoteId: string): Promise<QuoteImage[]> {
+  const store = await load();
+  return sortQuoteImages(
+    store.quoteImages.filter((i) => i.quoteId === quoteId).map(withoutData),
+  );
+}
+
+export async function listQuoteImagesWithData(
+  quoteId: string,
+): Promise<QuoteImageWithData[]> {
+  const store = await load();
+  return sortQuoteImages(
+    store.quoteImages.filter((i) => i.quoteId === quoteId).map((i) => ({ ...i })),
+  );
+}
+
+export async function getQuoteImageById(
+  id: string,
+): Promise<QuoteImageWithData | null> {
+  const store = await load();
+  const found = store.quoteImages.find((i) => i.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createQuoteImage(
+  input: Omit<QuoteImageWithData, "id" | "createdAt">,
+): Promise<QuoteImage> {
+  const store = await load();
+  const image: QuoteImageWithData = {
+    ...input,
+    id: createId("qim"),
+    createdAt: new Date(),
+  };
+  store.quoteImages.push(image);
+  await save(store);
+  return withoutData(image);
+}
+
+export async function updateQuoteImage(
+  id: string,
+  data: Partial<Pick<QuoteImage, "caption" | "order">>,
+): Promise<QuoteImage> {
+  const store = await load();
+  const index = store.quoteImages.findIndex((i) => i.id === id);
+  if (index < 0) throw new Error("Quote image not found");
+  const next = {
+    ...store.quoteImages[index],
+    ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)),
+  };
+  store.quoteImages[index] = next;
+  await save(store);
+  return withoutData(next);
+}
+
+export async function deleteQuoteImage(id: string): Promise<void> {
+  const store = await load();
+  store.quoteImages = store.quoteImages.filter((i) => i.id !== id);
+  await save(store);
 }

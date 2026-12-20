@@ -80,6 +80,8 @@ export const roofDraftUpdateSchema = z.object({
   snapshot: roofDraftSnapshotSchema.optional(),
   showInQuote: z.boolean().optional(),
   showCostsInQuote: z.boolean().optional(),
+  showSchemeInQuote: z.boolean().optional(),
+  showMaterialsInQuote: z.boolean().optional(),
 });
 
 export type SerializedRoofDraft = Omit<RoofDraft, "createdAt" | "updatedAt"> & {

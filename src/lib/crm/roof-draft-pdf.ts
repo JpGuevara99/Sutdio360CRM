@@ -34,8 +34,14 @@ export function drawRoofAnnex(options: {
   title: string;
   snapshot: RoofDraftSnapshot;
   showCosts: boolean;
+  /** Mostrar el esquema de planchas (por defecto sí) */
+  showScheme?: boolean;
+  /** Mostrar el resumen de compra (por defecto sí) */
+  showMaterials?: boolean;
 }): number {
   const { page, font, fontBold, left, width, snapshot, showCosts } = options;
+  const showScheme = options.showScheme !== false;
+  const showMaterials = options.showMaterials !== false;
   let y = options.top;
 
   page.drawText(safe("MEDICION DEL TECHO"), { x: left, y, size: 8, font: fontBold, color: muted });
@@ -51,7 +57,22 @@ export function drawRoofAnnex(options: {
   }
   y -= 6;
 
-  // Esquema
+  if (showScheme) y = drawScheme(page, font, fontBold, left, width, y, snapshot);
+  if (!showMaterials) return y;
+
+  return drawSummary(page, font, fontBold, left, width, y, snapshot, showCosts);
+}
+
+/** Esquema de planchas a escala. Devuelve la y donde terminó. */
+function drawScheme(
+  page: PDFPage,
+  font: PDFFont,
+  fontBold: PDFFont,
+  left: number,
+  width: number,
+  y: number,
+  snapshot: RoofDraftSnapshot,
+): number {
   const d = snapshot.drawing;
   const maxH = 280;
   const scale = Math.min(width / d.width, maxH / d.height);
@@ -116,9 +137,21 @@ export function drawRoofAnnex(options: {
     const x = l.anchor === "middle" ? X(l.x) - tw / 2 : l.anchor === "end" ? X(l.x) - tw : X(l.x);
     page.drawText(text, { x, y: Y(l.y), size: 8, font, color: muted });
   }
-  y = top - d.height * scale - 18;
+  return top - d.height * scale - 18;
+}
 
-  // Resumen de compra
+/** Tabla del resumen de compra. Devuelve la y donde terminó. */
+function drawSummary(
+  page: PDFPage,
+  font: PDFFont,
+  fontBold: PDFFont,
+  left: number,
+  width: number,
+  startY: number,
+  snapshot: RoofDraftSnapshot,
+  showCosts: boolean,
+): number {
+  let y = startY;
   page.drawText("RESUMEN DE COMPRA", { x: left, y, size: 8, font: fontBold, color: muted });
   y -= 8;
   const colQty = 70;

@@ -8,6 +8,7 @@ import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
 import { buildMaterialPriceOptions } from "@/lib/crm/supplier-prices";
 import { roofDraftTitle } from "@/lib/crm/roof-drafts";
+import { serializeQuoteImage } from "@/lib/crm/quote-images";
 
 export default async function QuoteEditorPage({
   params,
@@ -22,7 +23,7 @@ export default async function QuoteEditorPage({
 
   await requirePageSession();
 
-  const [project, quote, materials, categories, suppliers, supplierPrices, drafts] =
+  const [project, quote, materials, categories, suppliers, supplierPrices, drafts, images] =
     await Promise.all([
       db.getProjectById(id),
       db.getQuoteById(quoteId),
@@ -31,6 +32,7 @@ export default async function QuoteEditorPage({
       db.listSuppliers(),
       db.listSupplierPrices(),
       db.listRoofDrafts(),
+      db.listQuoteImages(quoteId),
     ]);
   const priceOptions = Object.fromEntries(
     buildMaterialPriceOptions(materials, supplierPrices, suppliers),
@@ -42,6 +44,9 @@ export default async function QuoteEditorPage({
       title: roofDraftTitle(d),
       showInQuote: d.showInQuote,
       showCostsInQuote: d.showCostsInQuote,
+      // Lo que ve el usuario: una parte cuenta como visible solo si el anexo se muestra.
+      showSchemeInQuote: d.showInQuote && d.showSchemeInQuote,
+      showMaterialsInQuote: d.showInQuote && d.showMaterialsInQuote,
       total: d.snapshot?.total ?? 0,
       headline: d.snapshot?.headline ?? "",
     }));
@@ -66,6 +71,7 @@ export default async function QuoteEditorPage({
           entryFrom={entryFrom}
           priceOptions={priceOptions}
           roofDrafts={roofDrafts}
+          images={images.map(serializeQuoteImage)}
         />
       </PageBody>
     </>

@@ -40,6 +40,12 @@ export async function PATCH(request: Request, context: Ctx) {
     );
   }
   const data = parsed.data;
+  // El anexo se muestra si tiene al menos una parte visible (esquema o materiales).
+  if (data.showSchemeInQuote !== undefined || data.showMaterialsInQuote !== undefined) {
+    const scheme = data.showSchemeInQuote ?? existing.showSchemeInQuote;
+    const materials = data.showMaterialsInQuote ?? existing.showMaterialsInQuote;
+    data.showInQuote = scheme || materials;
+  }
   const projectChanged =
     data.projectId !== undefined && data.projectId !== existing.projectId;
   let projectLabel = "";
@@ -82,12 +88,26 @@ export async function PATCH(request: Request, context: Ctx) {
       detail: `${title}${draft.snapshot ? ` · ${draft.snapshot.headline}` : ""}`,
     });
   }
-  if (data.showInQuote !== undefined && data.showInQuote !== existing.showInQuote) {
+  const visibility: string[] = [];
+  const wasVisible = (part: "showSchemeInQuote" | "showMaterialsInQuote") =>
+    existing.showInQuote && existing[part];
+  const isVisible = (part: "showSchemeInQuote" | "showMaterialsInQuote") =>
+    draft.showInQuote && draft[part];
+  if (wasVisible("showSchemeInQuote") !== isVisible("showSchemeInQuote")) {
+    visibility.push(isVisible("showSchemeInQuote") ? "esquema visible" : "esquema oculto");
+  }
+  if (wasVisible("showMaterialsInQuote") !== isVisible("showMaterialsInQuote")) {
+    visibility.push(isVisible("showMaterialsInQuote") ? "materiales visibles" : "materiales ocultos");
+  }
+  if (draft.showCostsInQuote !== existing.showCostsInQuote) {
+    visibility.push(draft.showCostsInQuote ? "con proveedores y costos" : "sin proveedores ni costos");
+  }
+  if (visibility.length > 0) {
     await recordAudit({
       action: "ROOF_DRAFT_UPDATE",
       actorEmail: session.email,
       target: draft.projectId ?? draft.id,
-      detail: `${title}: ${data.showInQuote ? "se muestra" : "ya no se muestra"} en la cotización`,
+      detail: `${title} en la cotización: ${visibility.join(", ")}`,
     });
   }
   return NextResponse.json({ draft: serializeRoofDraft(draft) });

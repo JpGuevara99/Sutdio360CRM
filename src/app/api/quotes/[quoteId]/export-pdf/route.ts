@@ -72,12 +72,14 @@ export async function POST(
     }
   }
 
-  const [company, roofAnnexes] = await Promise.all([
+  const [company, roofAnnexes, images] = await Promise.all([
     db.getCompanySettings(),
     loadQuoteRoofAnnexes(quote.id),
+    db.listQuoteImagesWithData(quote.id),
   ]);
   const buffer = await buildQuotePdfBuffer({
     roofAnnexes,
+    images,
     quote,
     project,
     client: project.client,

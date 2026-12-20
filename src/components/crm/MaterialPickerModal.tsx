@@ -8,11 +8,12 @@ import { MATERIAL_UNIT_LABELS, formatClp } from "@/lib/crm/labels";
 
 export function MaterialPickerModal({
   materials,
-  categories,
+  categories: initialCategories,
   excludeIds,
   onClose,
   onAccept,
   onMaterialSaved,
+  onCategoryCreated,
   priceOptions,
 }: {
   materials: Material[];
@@ -25,10 +26,13 @@ export function MaterialPickerModal({
     unitCosts: Record<string, number>,
   ) => Promise<void> | void;
   onMaterialSaved?: (material: Material) => void;
+  onCategoryCreated?: (category: MaterialCategory) => void;
   /** Precios por proveedor de cada material (además del de la lista) */
   priceOptions?: Record<string, MaterialPriceOption[]>;
 }) {
   /** Opción de precio elegida por material ("list" o id del precio) */
+  /** Incluye las categorías creadas desde "Nuevo material" */
+  const [categories, setCategories] = useState(initialCategories);
   const [priceChoice, setPriceChoice] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string>("all");
@@ -254,6 +258,12 @@ export function MaterialPickerModal({
           categories={categories}
           onClose={() => setEditorMaterial(null)}
           onSaved={handleMaterialSaved}
+          onCategoryCreated={(category) => {
+            setCategories((list) =>
+              list.some((c) => c.id === category.id) ? list : [...list, category],
+            );
+            onCategoryCreated?.(category);
+          }}
         />
       ) : null}
     </>

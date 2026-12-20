@@ -17,11 +17,14 @@ export function MaterialQuickEditorModal({
   categories,
   onClose,
   onSaved,
+  onCategoryCreated,
 }: {
   material?: Material | null;
   categories: MaterialCategory[];
   onClose: () => void;
   onSaved: (material: Material) => void;
+  /** Avisa al padre cuando se crea una categoría desde este formulario */
+  onCategoryCreated?: (category: MaterialCategory) => void;
 }) {
   const isEdit = Boolean(material);
   const [form, setForm] = useState<MaterialFormState>(() =>
@@ -115,6 +118,7 @@ export function MaterialQuickEditorModal({
             form={form}
             categories={categories}
             onChange={setForm}
+            onCategoryCreated={onCategoryCreated}
           />
         </div>
 

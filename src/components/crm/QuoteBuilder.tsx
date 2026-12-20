@@ -28,6 +28,8 @@ import {
   QuoteRoofDraftsPanel,
   type QuoteRoofDraftSummary,
 } from "@/components/crm/QuoteRoofDraftsPanel";
+import { QuoteImagesPanel } from "@/components/crm/QuoteImagesPanel";
+import type { SerializedQuoteImage } from "@/lib/crm/quote-images";
 import type {
   Client,
   Material,
@@ -72,6 +74,7 @@ export function QuoteBuilder({
   entryFrom = "proyecto",
   priceOptions,
   roofDrafts = [],
+  images = [],
 }: {
   project: Project;
   client: Client;
@@ -83,10 +86,13 @@ export function QuoteBuilder({
   priceOptions?: Record<string, MaterialPriceOption[]>;
   /** Borradores del Smart Optimizer vinculados a esta cotización */
   roofDrafts?: QuoteRoofDraftSummary[];
+  /** Imágenes adjuntas que van al final del PDF */
+  images?: SerializedQuoteImage[];
 }) {
   const router = useRouter();
   const [quote, setQuote] = useState(initialQuote);
   const [catalogMaterials, setCatalogMaterials] = useState(materials);
+  const [catalogCategories, setCatalogCategories] = useState(categories);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busyLineId, setBusyLineId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -1131,6 +1137,8 @@ export function QuoteBuilder({
 
       <QuoteRoofDraftsPanel drafts={roofDrafts} />
 
+      <QuoteImagesPanel quoteId={quote.id} initialImages={images} />
+
       <div className="rounded-xl border border-border bg-surface p-4">
         <h3 className="mb-1 text-sm font-medium text-foreground">
           Condiciones comerciales
@@ -1223,7 +1231,12 @@ export function QuoteBuilder({
       {pickerOpen ? (
         <MaterialPickerModal
           materials={catalogMaterials}
-          categories={categories}
+          categories={catalogCategories}
+          onCategoryCreated={(category) =>
+            setCatalogCategories((list) =>
+              list.some((c) => c.id === category.id) ? list : [...list, category],
+            )
+          }
           excludeIds={excludeIds}
           onClose={() => setPickerOpen(false)}
           onAccept={addMaterials}

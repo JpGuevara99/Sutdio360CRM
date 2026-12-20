@@ -23,6 +23,9 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   ROOF_DRAFT_DELETE: "Medición de techo eliminada",
   ROOF_DRAFT_LINK: "Medición de techo vinculada",
   ROOF_DRAFT_QUOTE: "Medición pasada a cotización",
+  QUOTE_IMAGE_ADD: "Imagen agregada a cotización",
+  QUOTE_IMAGE_UPDATE: "Imagen de cotización editada",
+  QUOTE_IMAGE_DELETE: "Imagen quitada de cotización",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

@@ -26,6 +26,8 @@ import type {
   Supplier,
   SupplierPrice,
   RoofDraft,
+  QuoteImage,
+  QuoteImageWithData,
   RoofDraftInput,
   RoofDraftSnapshot,
   RoofOptimizerSettings,
@@ -1287,6 +1289,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
 
   batch.delete(db.collection("projects").doc(id));
   await batch.commit();
+  await deleteQuoteImagesWhere("projectId", id);
 }
 
 export async function hardDeleteClient(id: string): Promise<void> {
@@ -2502,6 +2505,7 @@ export async function deleteQuote(quoteId: string): Promise<void> {
   for (const doc of lines.docs) batch.delete(doc.ref);
   batch.delete(db.collection("quotes").doc(quoteId));
   await batch.commit();
+  await deleteQuoteImagesWhere("quoteId", quoteId);
 }
 
 export async function addQuoteLines(input: {
@@ -2816,6 +2820,9 @@ function mapRoofDraft(id: string, data: DocumentData): RoofDraft {
     quoteId: data.quoteId ? String(data.quoteId) : null,
     showInQuote: Boolean(data.showInQuote),
     showCostsInQuote: Boolean(data.showCostsInQuote),
+    // Borradores antiguos no tienen estos campos: se muestran ambos.
+    showSchemeInQuote: data.showSchemeInQuote !== false,
+    showMaterialsInQuote: data.showMaterialsInQuote !== false,
     input: parseJsonField<RoofDraftInput>(data.inputJson)!,
     snapshot: parseJsonField<RoofDraftSnapshot>(data.snapshotJson),
     createdAt: toDate(data.createdAt),
@@ -2830,6 +2837,8 @@ export type RoofDraftWrite = Pick<
   | "quoteId"
   | "showInQuote"
   | "showCostsInQuote"
+  | "showSchemeInQuote"
+  | "showMaterialsInQuote"
   | "input"
   | "snapshot"
 >;
@@ -2893,4 +2902,98 @@ export async function updateRoofOptimizerSettings(
     .doc("roofOptimizer")
     .set({ slots, updatedAt: now });
   return { slots, updatedAt: now };
+}
+
+// ---------------------------------------------------------------------------
+// Imágenes de la cotización. El contenido va en base64 dentro del documento
+// (máx. ~700 KB por imagen: el navegador la comprime antes de subirla), así
+// funciona sin Drive y el PDF se arma sin descargas extra. No se cachean: se
+// leen por cotización.
+
+function mapQuoteImage(id: string, data: DocumentData): QuoteImage {
+  return {
+    id,
+    quoteId: String(data.quoteId ?? ""),
+    projectId: String(data.projectId ?? ""),
+    caption: String(data.caption ?? ""),
+    mimeType: data.mimeType === "image/png" ? "image/png" : "image/jpeg",
+    width: Number(data.width ?? 0),
+    height: Number(data.height ?? 0),
+    size: Number(data.size ?? 0),
+    order: Number(data.order ?? 0),
+    createdAt: toDate(data.createdAt),
+  };
+}
+
+function sortQuoteImages<T extends QuoteImage>(list: T[]): T[] {
+  return list.sort(
+    (a, b) => a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+export async function listQuoteImages(quoteId: string): Promise<QuoteImage[]> {
+  const snap = await getAdminDb()
+    .collection("quoteImages")
+    .where("quoteId", "==", quoteId)
+    .select("quoteId", "projectId", "caption", "mimeType", "width", "height", "size", "order", "createdAt")
+    .get();
+  return sortQuoteImages(snap.docs.map((d) => mapQuoteImage(d.id, d.data())));
+}
+
+export async function listQuoteImagesWithData(
+  quoteId: string,
+): Promise<QuoteImageWithData[]> {
+  const snap = await getAdminDb()
+    .collection("quoteImages")
+    .where("quoteId", "==", quoteId)
+    .get();
+  return sortQuoteImages(
+    snap.docs.map((d) => ({
+      ...mapQuoteImage(d.id, d.data()),
+      dataBase64: String(d.data().dataBase64 ?? ""),
+    })),
+  );
+}
+
+export async function getQuoteImageById(
+  id: string,
+): Promise<QuoteImageWithData | null> {
+  const snap = await getAdminDb().collection("quoteImages").doc(id).get();
+  if (!snap.exists) return null;
+  const data = snap.data()!;
+  return { ...mapQuoteImage(snap.id, data), dataBase64: String(data.dataBase64 ?? "") };
+}
+
+export async function createQuoteImage(
+  input: Omit<QuoteImageWithData, "id" | "createdAt">,
+): Promise<QuoteImage> {
+  const id = createId("qim");
+  const payload = { ...input, createdAt: new Date() };
+  await getAdminDb().collection("quoteImages").doc(id).set(payload);
+  return mapQuoteImage(id, payload);
+}
+
+export async function updateQuoteImage(
+  id: string,
+  data: Partial<Pick<QuoteImage, "caption" | "order">>,
+): Promise<QuoteImage> {
+  const ref = getAdminDb().collection("quoteImages").doc(id);
+  await ref.update(stripUndefined(data));
+  const fresh = await ref.get();
+  return mapQuoteImage(fresh.id, fresh.data()!);
+}
+
+export async function deleteQuoteImage(id: string): Promise<void> {
+  await getAdminDb().collection("quoteImages").doc(id).delete();
+}
+
+async function deleteQuoteImagesWhere(field: "quoteId" | "projectId", value: string) {
+  const db = getAdminDb();
+  const snap = await db.collection("quoteImages").where(field, "==", value).get();
+  // Lotes chicos: cada documento puede pesar casi 1 MB.
+  for (let i = 0; i < snap.docs.length; i += 20) {
+    const batch = db.batch();
+    for (const doc of snap.docs.slice(i, i + 20)) batch.delete(doc.ref);
+    await batch.commit();
+  }
 }

@@ -45,6 +45,8 @@ export async function POST(request: Request) {
     quoteId: null,
     showInQuote: false,
     showCostsInQuote: false,
+    showSchemeInQuote: true,
+    showMaterialsInQuote: true,
   });
   await recordAudit({
     action: "ROOF_DRAFT_CREATE",

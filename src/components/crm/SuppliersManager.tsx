@@ -94,7 +94,7 @@ export function SuppliersManager({
           <button
             type="button"
             onClick={() => setEditing("new")}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             + Nuevo proveedor
           </button>
@@ -222,7 +222,7 @@ export function SuppliersManager({
                 type="button"
                 disabled={busy}
                 onClick={() => void confirmDelete()}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
               >
                 Eliminar
               </button>

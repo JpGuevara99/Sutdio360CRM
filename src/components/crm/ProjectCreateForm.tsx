@@ -237,7 +237,7 @@ export function ProjectCreateForm({
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
               />
               {clientsError ? (
-                <p className="text-sm text-[#d93025]">{clientsError}</p>
+                <p className="text-sm text-danger">{clientsError}</p>
               ) : !clients ? (
                 <p className="py-6 text-center text-sm text-muted">
                   Cargando clientes…
@@ -347,7 +347,7 @@ export function ProjectCreateForm({
         />
       </label>
 
-      {error ? <p className="text-sm text-[#d93025]">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex justify-end gap-2">
         {onCancel ? (
@@ -363,7 +363,7 @@ export function ProjectCreateForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-60"
         >
           {busy ? "Creando…" : "Crear proyecto"}
         </button>

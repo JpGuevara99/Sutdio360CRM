@@ -408,7 +408,7 @@ export function ProjectExpensesClient({
           <button
             type="button"
             onClick={() => openAdd("picker")}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             + Agregar gasto
           </button>
@@ -427,7 +427,7 @@ export function ProjectExpensesClient({
                   title={`${bucket.label}: ${formatClp(bucket.amount)}`}
                 >
                   <div
-                    className="w-full rounded-t bg-[#1a73e8]/80"
+                    className="w-full rounded-t bg-brand/80"
                     style={{
                       height: `${Math.max(8, (bucket.amount / maxBucket) * 100)}%`,
                     }}
@@ -542,7 +542,7 @@ export function ProjectExpensesClient({
                       <td
                         className={`px-4 py-2.5 text-right tabular-nums font-medium ${
                           row.cashAvailable >= 0
-                            ? "text-emerald-600"
+                            ? "text-success"
                             : "text-danger"
                         }`}
                       >
@@ -664,7 +664,7 @@ export function ProjectExpensesClient({
                       <td
                         className={`px-4 py-2.5 text-right tabular-nums ${
                           row.cashAvailable >= 0
-                            ? "text-emerald-600"
+                            ? "text-success"
                             : "text-danger"
                         }`}
                       >
@@ -673,7 +673,7 @@ export function ProjectExpensesClient({
                       <td
                         className={`px-4 py-2.5 text-right tabular-nums font-medium ${
                           row.netAmount >= 0
-                            ? "text-emerald-600"
+                            ? "text-success"
                             : "text-danger"
                         }`}
                       >
@@ -875,7 +875,7 @@ export function ProjectExpensesClient({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 {saving ? "Guardando…" : "Guardar"}
               </button>
@@ -915,7 +915,7 @@ export function ProjectExpensesClient({
                 type="button"
                 disabled={saving}
                 onClick={() => void confirmDeleteExpense()}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
               >
                 Eliminar
               </button>
@@ -946,11 +946,11 @@ function PaidCells({
 }) {
   return (
     <>
-      <td className="px-4 py-2.5 text-right tabular-nums text-emerald-600">
+      <td className="px-4 py-2.5 text-right tabular-nums text-success">
         {formatClp(row.totalPaid)}
       </td>
       <td
-        className={`px-4 py-2.5 text-right tabular-nums ${row.pendingCollection > 0 ? "text-amber-600" : "text-muted"}`}
+        className={`px-4 py-2.5 text-right tabular-nums ${row.pendingCollection > 0 ? "text-warning" : "text-muted"}`}
         title={row.pendingCollection < 0 ? "Pagado de más" : undefined}
       >
         {row.pendingCollection < 0 ? "+" : ""}
@@ -970,18 +970,18 @@ function StatCard({
   tone?: "good" | "bad" | "warn";
 }) {
   return (
-    <article className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
+    <article className="rounded-2xl border border-border bg-surface px-5 py-4">
+      <p className="text-xs font-medium text-muted">
         {label}
       </p>
       <p
         className={`mt-2 text-xl font-semibold tabular-nums ${
           tone === "good"
-            ? "text-emerald-600"
+            ? "text-success"
             : tone === "bad"
               ? "text-danger"
               : tone === "warn"
-                ? "text-amber-600"
+                ? "text-warning"
                 : "text-foreground"
         }`}
       >
@@ -1063,7 +1063,7 @@ function ExpenseHistoryPanel({
           )}
           <p className="flex justify-between gap-3">
             <span className="text-muted">Pagado por el cliente</span>
-            <span className="tabular-nums text-emerald-600">
+            <span className="tabular-nums text-success">
               {formatClp(row.totalPaid)}
             </span>
           </p>
@@ -1072,7 +1072,7 @@ function ExpenseHistoryPanel({
               {row.pendingCollection < 0 ? "Pagado de más" : "Por cobrar"}
             </span>
             <span
-              className={`tabular-nums ${row.pendingCollection > 0 ? "text-amber-600" : ""}`}
+              className={`tabular-nums ${row.pendingCollection > 0 ? "text-warning" : ""}`}
             >
               {formatClp(Math.abs(row.pendingCollection))}
             </span>
@@ -1085,7 +1085,7 @@ function ExpenseHistoryPanel({
             <span title="Pagado por el cliente − gastos">Disponible</span>
             <span
               className={`tabular-nums ${
-                row.cashAvailable >= 0 ? "text-emerald-600" : "text-danger"
+                row.cashAvailable >= 0 ? "text-success" : "text-danger"
               }`}
             >
               {formatClp(row.cashAvailable)}
@@ -1096,7 +1096,7 @@ function ExpenseHistoryPanel({
               <span className="text-muted">Resultado (monto − gastos)</span>
               <span
                 className={`tabular-nums ${
-                  row.netAmount >= 0 ? "text-emerald-600" : "text-danger"
+                  row.netAmount >= 0 ? "text-success" : "text-danger"
                 }`}
               >
                 {formatClp(row.netAmount)}
@@ -1107,7 +1107,7 @@ function ExpenseHistoryPanel({
               <span className="text-muted">Presupuesto − gastos</span>
               <span
                 className={`tabular-nums ${
-                  row.remainingBudget >= 0 ? "text-emerald-600" : "text-danger"
+                  row.remainingBudget >= 0 ? "text-success" : "text-danger"
                 }`}
               >
                 {formatClp(row.remainingBudget)}
@@ -1150,7 +1150,7 @@ function ExpenseHistoryPanel({
             <button
               type="button"
               onClick={onAdd}
-              className="rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1765cc]"
+              className="rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
             >
               + Agregar
             </button>

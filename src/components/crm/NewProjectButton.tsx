@@ -22,8 +22,8 @@ export function NewProjectButton({
 
   const buttonClass =
     size === "sm"
-      ? "rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1765cc]"
-      : "rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#1765cc]";
+      ? "rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-hover"
+      : "rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white transition hover:bg-brand-hover";
 
   return (
     <>

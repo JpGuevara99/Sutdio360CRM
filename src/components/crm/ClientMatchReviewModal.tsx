@@ -127,7 +127,7 @@ export function ClientMatchReviewModal({
             type="button"
             disabled={busy}
             onClick={onMerge}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           >
             {busy ? "Combinando…" : "Combinar"}
           </button>

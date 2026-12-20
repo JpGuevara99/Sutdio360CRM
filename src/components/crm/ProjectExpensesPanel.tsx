@@ -262,7 +262,7 @@ export function ProjectExpensesPanel({
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex items-center gap-1 rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1765cc]"
+            className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
           >
             <PlusIcon />
             Agregar gasto
@@ -644,7 +644,7 @@ export function ProjectExpensesPanel({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 {saving ? "Guardando…" : "Guardar"}
               </button>
@@ -684,7 +684,7 @@ export function ProjectExpensesPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => void confirmDelete()}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
               >
                 Eliminar
               </button>
@@ -759,11 +759,11 @@ function Figure({
       <p
         className={`mt-0.5 font-semibold tabular-nums ${compact ? "text-xs" : "text-base"} ${
           tone === "good"
-            ? "text-emerald-600"
+            ? "text-success"
             : tone === "bad"
               ? "text-danger"
               : tone === "warn"
-                ? "text-amber-600"
+                ? "text-warning"
                 : "text-foreground"
         }`}
       >
@@ -879,7 +879,7 @@ function CashMovements({ summary }: { summary: ProjectExpenseSummary }) {
                   <p className="text-xs text-muted">{row.detail}</p>
                 </td>
                 <td
-                  className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${row.amount >= 0 ? "text-emerald-600" : "text-foreground"}`}
+                  className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${row.amount >= 0 ? "text-success" : "text-foreground"}`}
                 >
                   {row.amount >= 0 ? "+ " : "− "}
                   {formatClp(Math.abs(row.amount))}

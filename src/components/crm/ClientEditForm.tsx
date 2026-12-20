@@ -102,12 +102,12 @@ export function ClientEditForm({ client }: { client: Client }) {
         value={form.address}
         onChange={(v) => setForm((f) => ({ ...f, address: v }))}
       />
-      {error ? <p className="text-sm text-[#d93025]">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
           disabled={saving}
-          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           {saving ? "Guardando…" : "Guardar"}
         </button>
@@ -164,7 +164,7 @@ function Field({
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded border border-border px-3 py-2 outline-none focus:border-[#1a73e8]"
+        className="w-full rounded border border-border px-3 py-2 outline-none focus:border-primary"
       />
     </label>
   );

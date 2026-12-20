@@ -67,7 +67,7 @@ export function ProjectFilesPanel({
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-medium text-foreground">Archivos</h3>
-          <label className="cursor-pointer rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]">
+          <label className="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover">
             {uploading ? "Subiendo…" : "Subir archivo"}
             <input
               type="file"
@@ -158,7 +158,7 @@ export function ProjectFilesPanel({
               Abrir en Drive
             </a>
           ) : null}
-          <label className="cursor-pointer rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1765cc]">
+          <label className="cursor-pointer rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-hover">
             {uploading ? "Subiendo…" : "Subir archivo"}
             <input
               type="file"
@@ -170,7 +170,7 @@ export function ProjectFilesPanel({
         </div>
       </div>
 
-      {error ? <p className="mb-3 text-sm text-[#d93025]">{error}</p> : null}
+      {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}
 
       {files.length === 0 ? (
         <p className="text-sm text-muted">
@@ -188,7 +188,7 @@ export function ProjectFilesPanel({
                 <img
                   src={`/api/files/${file.driveFileId}/content`}
                   alt={file.name}
-                  className="h-36 w-full object-cover bg-[#f1f3f4]"
+                  className="h-36 w-full object-cover bg-hover"
                 />
               ) : (
                 <div className="flex h-36 items-center justify-center bg-surface-muted text-sm text-muted">

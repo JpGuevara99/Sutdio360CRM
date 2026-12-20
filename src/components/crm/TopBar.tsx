@@ -45,7 +45,7 @@ export function TopBar({
   }
 
   return (
-    <header className="print:hidden flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-6">
+    <header className="print:hidden flex h-16 shrink-0 items-center justify-between gap-4 bg-background px-6 pt-2">
       <div className="flex min-w-0 items-center gap-3">
         {backTarget ? (
           <button
@@ -53,7 +53,7 @@ export function TopBar({
             onClick={() => goBack(backTarget)}
             title="Volver"
             aria-label="Volver a la página anterior"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-strong transition hover:border-primary hover:bg-primary-soft/40 hover:text-primary-text"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-muted-strong shadow-card transition hover:bg-primary-soft hover:text-primary-text"
           >
             <ArrowLeftIcon />
           </button>
@@ -86,7 +86,7 @@ export function TopBar({
               </span>
             </span>
           ))}
-          <h1 className="truncate text-lg font-medium text-foreground">
+          <h1 className="truncate text-xl font-semibold text-foreground">
             {title}
           </h1>
         </nav>
@@ -98,7 +98,7 @@ export function TopBar({
         <button
           type="button"
           onClick={() => void logout()}
-          className="rounded-full px-3 py-1.5 text-sm text-primary-text hover:bg-primary-soft"
+          className="rounded-lg bg-surface px-3.5 py-2 text-sm font-medium text-primary-text shadow-card hover:bg-primary-soft"
         >
           Salir
         </button>

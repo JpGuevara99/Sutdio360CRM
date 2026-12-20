@@ -114,8 +114,8 @@ export default async function ClientDetailPage({
         </section>
 
         {client.deletedAt ? (
-          <section className="rounded-xl border border-[#d93025]/40 bg-[#d93025]/5 p-4">
-            <p className="text-sm text-[#d93025]">
+          <section className="rounded-xl border border-danger/40 bg-danger-solid/5 p-4">
+            <p className="text-sm text-danger">
               Este cliente está en la Papelera de Reciclaje. Restáuralo desde{" "}
               <Link href="/papelera" className="underline">
                 Papelera de Reciclaje

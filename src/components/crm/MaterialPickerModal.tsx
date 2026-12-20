@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { MaterialQuickEditorModal } from "@/components/crm/MaterialQuickEditorModal";
 import type { Material, MaterialCategory } from "@/lib/crm/types";
+import type { MaterialPriceOption } from "@/lib/crm/supplier-prices";
 import { MATERIAL_UNIT_LABELS, formatClp } from "@/lib/crm/labels";
 
 export function MaterialPickerModal({
@@ -12,14 +13,23 @@ export function MaterialPickerModal({
   onClose,
   onAccept,
   onMaterialSaved,
+  priceOptions,
 }: {
   materials: Material[];
   categories: MaterialCategory[];
   excludeIds: Set<string>;
   onClose: () => void;
-  onAccept: (materialIds: string[]) => Promise<void> | void;
+  /** Segundo argumento: precio elegido por material (si se eligió otro) */
+  onAccept: (
+    materialIds: string[],
+    unitCosts: Record<string, number>,
+  ) => Promise<void> | void;
   onMaterialSaved?: (material: Material) => void;
+  /** Precios por proveedor de cada material (además del de la lista) */
+  priceOptions?: Record<string, MaterialPriceOption[]>;
 }) {
+  /** Opción de precio elegida por material ("list" o id del precio) */
+  const [priceChoice, setPriceChoice] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -66,7 +76,15 @@ export function MaterialPickerModal({
     setBusy(true);
     setError(null);
     try {
-      await onAccept([...selected]);
+      const unitCosts: Record<string, number> = {};
+      for (const id of selected) {
+        const key = priceChoice[id];
+        const option = key
+          ? priceOptions?.[id]?.find((o) => o.key === key)
+          : undefined;
+        if (option && option.key !== "list") unitCosts[id] = option.price;
+      }
+      await onAccept([...selected], unitCosts);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron agregar");
@@ -158,9 +176,32 @@ export function MaterialPickerModal({
                               {catName(m.categoryId)} ·{" "}
                               {MATERIAL_UNIT_LABELS[m.unit]} ·{" "}
                               {formatClp(m.costPrice)}
+                              {(priceOptions?.[m.id]?.length ?? 0) > 1
+                                ? ` · ${(priceOptions?.[m.id]?.length ?? 1) - 1} precio${(priceOptions?.[m.id]?.length ?? 1) - 1 === 1 ? "" : "s"} de proveedor`
+                                : ""}
                             </span>
                           </span>
                         </label>
+                        {checked && (priceOptions?.[m.id]?.length ?? 0) > 1 ? (
+                          <select
+                            value={priceChoice[m.id] ?? "list"}
+                            onChange={(e) =>
+                              setPriceChoice((prev) => ({
+                                ...prev,
+                                [m.id]: e.target.value,
+                              }))
+                            }
+                            aria-label={`Precio para ${m.name}`}
+                            title="Precio a usar en la cotización"
+                            className="max-w-[210px] shrink-0 rounded-lg border border-border bg-surface px-2 py-1 text-xs outline-none focus:border-primary"
+                          >
+                            {priceOptions?.[m.id]?.map((o) => (
+                              <option key={o.key} value={o.key}>
+                                {o.label}: {formatClp(o.price)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
                         <button
                           type="button"
                           title="Editar material"

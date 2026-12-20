@@ -6,15 +6,30 @@ import {
   ListSearchInput,
   usePagination,
 } from "@/components/crm/ListPagination";
+import { TagIcon } from "@/components/crm/LineIcons";
 import { SupplierFormModal } from "@/components/crm/SupplierFormModal";
+import { SupplierPricesModal } from "@/components/crm/SupplierPricesModal";
 import type { SerializedSupplier } from "@/lib/crm/supplier-input";
+import type { SerializedSupplierPrice } from "@/lib/crm/supplier-prices";
+import type { Material } from "@/lib/crm/types";
 
 export function SuppliersManager({
   initialSuppliers,
+  initialPrices,
+  materials,
 }: {
   initialSuppliers: SerializedSupplier[];
+  initialPrices: SerializedSupplierPrice[];
+  materials: Array<Pick<Material, "id" | "name" | "unit" | "costPrice">>;
 }) {
   const [suppliers, setSuppliers] = useState(initialSuppliers);
+  const [prices, setPrices] = useState(initialPrices);
+  const [pricing, setPricing] = useState<SerializedSupplier | null>(null);
+  const priceCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of prices) map.set(p.supplierId, (map.get(p.supplierId) ?? 0) + 1);
+    return map;
+  }, [prices]);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<SerializedSupplier | null | "new">(
     null,
@@ -62,6 +77,7 @@ export function SuppliersManager({
         setError(json.error ?? "No se pudo eliminar el proveedor");
       } else {
         setSuppliers((prev) => prev.filter((s) => s.id !== deleting.id));
+        setPrices((prev) => prev.filter((p) => p.supplierId !== deleting.id));
       }
     } catch {
       setError("Error de red");
@@ -79,8 +95,8 @@ export function SuppliersManager({
             Proveedores ({suppliers.length})
           </h2>
           <p className="text-xs text-muted">
-            Se usan para completar el bloque &quot;Para&quot; de las órdenes de
-            compra.
+            Se usan en las órdenes de compra. Con la etiqueta defines el
+            precio que cada proveedor cobra por los materiales.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -120,6 +136,7 @@ export function SuppliersManager({
                   <th className="px-4 py-2.5 font-medium">RUT</th>
                   <th className="px-4 py-2.5 font-medium">Dirección</th>
                   <th className="px-4 py-2.5 font-medium">Contacto</th>
+                  <th className="px-4 py-2.5 font-medium">Precios</th>
                   <th className="px-4 py-2.5 text-right font-medium">
                     Acciones
                   </th>
@@ -145,8 +162,27 @@ export function SuppliersManager({
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </td>
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setPricing(s)}
+                        className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-strong hover:border-primary hover:bg-primary-soft hover:text-primary-text"
+                      >
+                        {priceCount.get(s.id) ?? 0} material
+                        {(priceCount.get(s.id) ?? 0) === 1 ? "" : "es"}
+                      </button>
+                    </td>
                     <td className="px-4 py-2.5 text-right">
                       <div className="inline-flex gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPricing(s)}
+                          className="rounded-full p-1.5 text-primary-text hover:bg-primary-soft"
+                          aria-label={`Precios de ${s.name}`}
+                          title="Precios por material"
+                        >
+                          <TagIcon />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setEditing(s)}
@@ -191,6 +227,16 @@ export function SuppliersManager({
         />
       ) : null}
 
+      {pricing ? (
+        <SupplierPricesModal
+          supplier={pricing}
+          materials={materials}
+          prices={prices}
+          onClose={() => setPricing(null)}
+          onChange={setPrices}
+        />
+      ) : null}
+
       {deleting ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <button
@@ -208,7 +254,8 @@ export function SuppliersManager({
               <span className="font-medium text-foreground">
                 {deleting.name}
               </span>
-              ? Las órdenes de compra ya emitidas conservan sus datos.
+              ? Las órdenes de compra ya emitidas conservan sus datos. Se
+              borran también sus precios por material.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button

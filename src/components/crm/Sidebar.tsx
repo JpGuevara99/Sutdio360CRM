@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useTheme } from "@/components/theme/ThemeProvider";
 
 type NavIconName =
+  | "optimizer"
   | "dashboard"
   | "projects"
   | "clients"
@@ -22,6 +23,7 @@ const NAV: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/clientes", label: "Clientes", icon: "clients" },
   { href: "/materiales", label: "Lista de Materiales", icon: "materials" },
   { href: "/cotizador", label: "Cotizador", icon: "quotes" },
+  { href: "/optimizador", label: "Smart Optimizer", icon: "optimizer" },
   { href: "/finanzas", label: "Finanzas", icon: "finance" },
   { href: "/proveedores", label: "Proveedores", icon: "suppliers" },
   { href: "/papelera", label: "Papelera de Reciclaje", icon: "trash" },
@@ -356,6 +358,12 @@ function PlusIcon() {
 }
 
 const NAV_ICON_PATHS: Record<NavIconName, React.ReactNode> = {
+  optimizer: (
+    <>
+      <path d="M3 17 17 3l4 4L7 21Z" />
+      <path d="M7 13l2 2M10 10l2 2M13 7l2 2" />
+    </>
+  ),
   dashboard: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="2" />

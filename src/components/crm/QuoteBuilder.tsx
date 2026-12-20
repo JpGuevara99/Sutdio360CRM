@@ -23,6 +23,11 @@ import {
   parseDecimalNumber,
 } from "@/lib/crm/labels";
 import { formatEntityCode } from "@/lib/crm/project-codes";
+import type { MaterialPriceOption } from "@/lib/crm/supplier-prices";
+import {
+  QuoteRoofDraftsPanel,
+  type QuoteRoofDraftSummary,
+} from "@/components/crm/QuoteRoofDraftsPanel";
 import type {
   Client,
   Material,
@@ -65,6 +70,8 @@ export function QuoteBuilder({
   materials,
   categories,
   entryFrom = "proyecto",
+  priceOptions,
+  roofDrafts = [],
 }: {
   project: Project;
   client: Client;
@@ -72,6 +79,10 @@ export function QuoteBuilder({
   materials: Material[];
   categories: MaterialCategory[];
   entryFrom?: "cotizador" | "proyecto";
+  /** Precios por proveedor de cada material, para elegir al agregar */
+  priceOptions?: Record<string, MaterialPriceOption[]>;
+  /** Borradores del Smart Optimizer vinculados a esta cotización */
+  roofDrafts?: QuoteRoofDraftSummary[];
 }) {
   const router = useRouter();
   const [quote, setQuote] = useState(initialQuote);
@@ -499,11 +510,14 @@ export function QuoteBuilder({
     }
   }
 
-  async function addMaterials(materialIds: string[]) {
+  async function addMaterials(
+    materialIds: string[],
+    unitCosts: Record<string, number> = {},
+  ) {
     const res = await fetch(`/api/quotes/${quote.id}/lines`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ materialIds }),
+      body: JSON.stringify({ materialIds, unitCosts }),
     });
     const data = (await res.json()) as {
       quote?: QuoteWithLines;
@@ -1115,6 +1129,8 @@ export function QuoteBuilder({
         />
       </div>
 
+      <QuoteRoofDraftsPanel drafts={roofDrafts} />
+
       <div className="rounded-xl border border-border bg-surface p-4">
         <h3 className="mb-1 text-sm font-medium text-foreground">
           Condiciones comerciales
@@ -1211,6 +1227,7 @@ export function QuoteBuilder({
           excludeIds={excludeIds}
           onClose={() => setPickerOpen(false)}
           onAccept={addMaterials}
+          priceOptions={priceOptions}
           onMaterialSaved={(material) => {
             setCatalogMaterials((list) => {
               const idx = list.findIndex((m) => m.id === material.id);

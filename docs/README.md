@@ -15,6 +15,7 @@ No es un manual de programación. El código vive en `src/`. Aquí se explica el
 | Clientes (alta, ficha, combinar) | Equipo | Pendiente |
 | Cotizador (crear, clonar, PDF, Drive) | Equipo | Pendiente |
 | Materiales | Equipo | Pendiente |
+| [Smart Optimizer (medición de techos)](./smart-optimizer.md) | Equipo | Listo |
 | Nuevo lead / proyecto | Equipo | Pendiente |
 | Papelera de reciclaje | Equipo | Pendiente |
 | Google Calendar, Drive y Tasks | Equipo y quien configura | Pendiente |

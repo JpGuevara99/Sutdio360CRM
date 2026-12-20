@@ -13,6 +13,7 @@ import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectFilesPanel } from "@/components/crm/ProjectFilesPanel";
 import { ProjectQuotesSection } from "@/components/crm/ProjectQuotesSection";
+import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
 import { ProjectFollowUpPanel } from "@/components/crm/ProjectFollowUpPanel";
 import { ClientEditForm } from "@/components/crm/ClientEditForm";
 import { DeleteEntityAction } from "@/components/crm/DeleteEntityAction";
@@ -83,6 +84,7 @@ export default async function ProjectDetailPage({
 
   const sections: Array<{ id: string; label: string }> = [
     { id: "cotizaciones", label: `Cotizaciones (${quotes.length})` },
+    { id: "mediciones", label: "Mediciones de techo" },
     ...(showExpenses
       ? [
           {
@@ -261,6 +263,9 @@ export default async function ProjectDetailPage({
           <div className="min-w-0 space-y-6">
             <div id="cotizaciones" className="scroll-mt-4">
               <ProjectQuotesSection projectId={project.id} quotes={quotes} />
+            </div>
+            <div id="mediciones" className="scroll-mt-4">
+              <ProjectRoofDraftsSection projectId={project.id} />
             </div>
             {showExpenses ? (
               <section

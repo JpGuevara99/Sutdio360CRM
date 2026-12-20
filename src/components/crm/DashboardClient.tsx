@@ -116,7 +116,7 @@ export function DashboardClient({
           Visitas, reservas y semáforo comercial de cotizaciones (enviado /
           aceptado / rechazado) con montos según reglas de última cotización.
           {!usingFirestore ? (
-            <span className="mt-1 block text-[#b06000]">
+            <span className="mt-1 block text-warning">
               Modo local: datos en archivo (sin Firestore).
             </span>
           ) : null}
@@ -124,7 +124,7 @@ export function DashboardClient({
         <SyncButtons />
       </div>
 
-      <section className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid shrink-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Visitas hoy" value={metrics.visitsToday} />
         <StatCard label="Proyectos reservados" value={metrics.reservados} />
         <StatCard
@@ -209,7 +209,7 @@ export function DashboardClient({
             type="button"
             disabled={loading}
             onClick={() => void load()}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {loading ? "Actualizando…" : "Aplicar"}
           </button>
@@ -351,27 +351,37 @@ function StatCard({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const accentCls =
+  const tone =
     accent === "amber"
-      ? "border-amber-200 bg-amber-50"
+      ? "bg-warning-soft text-warning"
       : accent === "green"
-        ? "border-emerald-200 bg-emerald-50"
+        ? "bg-success-soft text-success"
         : accent === "red"
-          ? "border-red-200 bg-red-50"
-          : "border-border bg-surface";
-  const className = `rounded-xl border px-4 py-3 text-left ${accentCls} ${
-    onClick ? "transition hover:brightness-95" : ""
+          ? "bg-danger-soft text-danger"
+          : "bg-primary-soft text-primary-text";
+  const className = `flex items-center gap-4 rounded-2xl border border-border bg-surface px-5 py-4 text-left ${
+    onClick ? "transition hover:-translate-y-0.5" : ""
   } ${active ? "ring-2 ring-primary" : ""}`;
 
   const body = (
     <>
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 text-2xl font-semibold text-foreground">{value}</p>
-      {sub ? (
-        <p className="mt-0.5 text-xs font-medium tabular-nums text-muted-strong">
-          {sub}
-        </p>
-      ) : null}
+      <span
+        aria-hidden
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${tone}`}
+      >
+        <StatIcon accent={accent} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs text-muted">{label}</span>
+        <span className="text-2xl font-semibold leading-tight text-foreground">
+          {value}
+        </span>
+        {sub ? (
+          <span className="text-xs font-medium tabular-nums text-muted-strong">
+            {sub}
+          </span>
+        ) : null}
+      </span>
     </>
   );
 
@@ -383,6 +393,33 @@ function StatCard({
     );
   }
   return <div className={className}>{body}</div>;
+}
+
+function StatIcon({ accent }: { accent?: "amber" | "green" | "red" }) {
+  const path =
+    accent === "amber" ? (
+      <path d="M4 12l16-8-6 16-2.5-6.5L4 12z" />
+    ) : accent === "green" ? (
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    ) : accent === "red" ? (
+      <path d="M7 7l10 10M17 7L7 17" />
+    ) : (
+      <path d="M4 20h16M7 16v-4M12 16V8M17 16v-6" />
+    );
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {path}
+    </svg>
+  );
 }
 
 function BarChart({
@@ -421,7 +458,7 @@ function BarChart({
               y={padT + innerH - amountH}
               width={barW * 0.45}
               height={amountH}
-              fill="#94a3b8"
+              style={{ fill: "var(--chart-muted)" }}
               rx={2}
             />
             <rect
@@ -429,14 +466,14 @@ function BarChart({
               y={padT + innerH - countH}
               width={barW * 0.45}
               height={countH}
-              fill="#1a73e8"
+              style={{ fill: "var(--brand)" }}
               rx={2}
             />
             <text
               x={x + barW / 2}
               y={h - 8}
               textAnchor="middle"
-              className="fill-neutral-500"
+              className="fill-muted"
               fontSize={9}
             >
               {b.label}
@@ -444,8 +481,8 @@ function BarChart({
           </g>
         );
       })}
-      <text x={padL} y={10} fontSize={9} className="fill-neutral-500">
-        Gris = monto · Azul = cantidad
+      <text x={padL} y={10} fontSize={9} className="fill-muted">
+        Lila = monto · Morado = cantidad
       </text>
     </svg>
   );
@@ -479,7 +516,7 @@ function DonutChart({
             cy={cy}
             r={r}
             fill="none"
-            stroke="#e5e7eb"
+            style={{ stroke: "var(--border)" }}
             strokeWidth={stroke}
           />
         ) : (
@@ -508,7 +545,7 @@ function DonutChart({
           y={cy}
           textAnchor="middle"
           dominantBaseline="central"
-          className="fill-neutral-800"
+          className="fill-foreground"
           fontSize={18}
           fontWeight={600}
         >

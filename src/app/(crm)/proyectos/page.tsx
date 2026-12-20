@@ -69,6 +69,7 @@ export default async function ProjectsPage() {
     return {
       id: project.id,
       publicCode: project.publicCode,
+      title: project.title ?? null,
       stageId: project.stageId,
       boardOrder: project.boardOrder,
       status: project.status,

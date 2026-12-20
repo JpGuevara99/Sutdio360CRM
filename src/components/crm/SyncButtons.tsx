@@ -116,7 +116,7 @@ export function SyncButtons() {
           type="button"
           disabled={loading}
           onClick={() => void runCalendarSync(false)}
-          className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           Sincronizar ahora
         </button>
@@ -133,7 +133,7 @@ export function SyncButtons() {
             type="checkbox"
             checked={autoEnabled}
             onChange={(e) => setAutoEnabled(e.target.checked)}
-            className="accent-[#1a73e8]"
+            className="accent-brand"
           />
           Auto cada 1 min
         </label>

@@ -196,7 +196,7 @@ export function ProjectQuotesSection({
           type="button"
           disabled={busy}
           onClick={() => void createQuote()}
-          className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           {busy ? "Creando…" : "Nueva cotización"}
         </button>
@@ -369,7 +369,7 @@ export function ProjectQuotesSection({
                 type="button"
                 disabled={busy || projectsLoading || !cloneTargetId}
                 onClick={() => void confirmClone()}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               >
                 {busy ? "Clonando…" : "Clonar"}
               </button>

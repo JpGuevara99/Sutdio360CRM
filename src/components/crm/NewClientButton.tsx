@@ -63,7 +63,7 @@ export function NewClientButton() {
           setError(null);
           setOpen(true);
         }}
-        className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#1765cc]"
+        className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white transition hover:bg-brand-hover"
       >
         + Nuevo cliente
       </button>
@@ -101,7 +101,7 @@ export function NewClientButton() {
               </div>
 
               {error ? (
-                <p className="text-sm text-[#d93025]">{error}</p>
+                <p className="text-sm text-danger">{error}</p>
               ) : null}
 
               <div className="flex justify-end gap-2">
@@ -116,7 +116,7 @@ export function NewClientButton() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#1765cc] disabled:opacity-60"
+                  className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-60"
                 >
                   {busy ? "Creando…" : "Crear cliente"}
                 </button>

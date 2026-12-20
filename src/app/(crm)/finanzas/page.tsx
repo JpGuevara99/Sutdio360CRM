@@ -26,7 +26,7 @@ export default async function ProjectExpensesPage() {
 
   return (
     <>
-      <TopBar title="Gastos" />
+      <TopBar title="Finanzas" />
       <PageBody>
         <ProjectExpensesClient initial={dashboard} />
       </PageBody>

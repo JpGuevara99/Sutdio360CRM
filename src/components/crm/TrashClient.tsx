@@ -102,7 +102,7 @@ export function TrashClient({
               type="button"
               disabled={items.length === 0 || busy !== null}
               onClick={() => setPending({ type: "purge-all" })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#d93025]/40 px-3.5 py-1.5 text-sm font-medium text-[#d93025] transition hover:bg-[#d93025]/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-danger/40 px-3.5 py-1.5 text-sm font-medium text-danger transition hover:bg-danger-solid-hover/10 disabled:opacity-50"
             >
               <TrashIcon />
               Eliminar permanentemente
@@ -120,7 +120,7 @@ export function TrashClient({
       </p>
 
       {error ? (
-        <p className="shrink-0 rounded-lg border border-[#d93025]/40 bg-[#d93025]/10 px-3 py-2 text-sm text-[#d93025]">
+        <p className="shrink-0 rounded-lg border border-danger/40 bg-danger-solid/10 px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}
@@ -251,7 +251,7 @@ function TrashGroup({
             <div className="flex items-center gap-3">
               <span
                 className={`text-xs ${
-                  item.daysLeft <= 7 ? "text-[#d93025]" : "text-muted"
+                  item.daysLeft <= 7 ? "text-danger" : "text-muted"
                 }`}
               >
                 {item.daysLeft === 0
@@ -331,7 +331,7 @@ function PurgeConfirmModal({
               value={word}
               onChange={(e) => setWord(e.target.value)}
               autoFocus
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-[#d93025]"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-danger"
             />
           </label>
         ) : null}
@@ -351,8 +351,8 @@ function PurgeConfirmModal({
             disabled={busy || !ready}
             className={`rounded-full px-4 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
               isRestore
-                ? "bg-[#1a73e8] hover:bg-[#1765cc]"
-                : "bg-[#d93025] hover:bg-[#b3261e]"
+                ? "bg-brand hover:bg-brand-hover"
+                : "bg-danger-solid hover:bg-danger-solid-hover"
             }`}
           >
             {busy
@@ -389,7 +389,7 @@ function IconButton({
       aria-label={label}
       className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent transition disabled:opacity-40 ${
         danger
-          ? "text-[#d93025] hover:border-[#d93025]/40 hover:bg-[#d93025]/10"
+          ? "text-danger hover:border-danger/40 hover:bg-danger-solid-hover/10"
           : "text-muted-strong hover:border-border hover:bg-hover"
       }`}
     >

@@ -192,7 +192,7 @@ export function FollowUpControls({
               type="button"
               disabled={busy}
               onClick={() => ask("start")}
-              className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
             >
               Comenzar seguimiento
             </button>
@@ -202,7 +202,7 @@ export function FollowUpControls({
                 type="button"
                 disabled={busy}
                 onClick={() => ask("advance")}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 Forzar siguiente seguimiento
               </button>
@@ -228,14 +228,14 @@ export function FollowUpControls({
       )}
 
       {atLast ? (
-        <p className="text-xs text-[#b06000]">
+        <p className="text-xs text-warning">
           Estás en el último seguimiento configurado (#{settings.count}).
         </p>
       ) : null}
       {warning ? (
-        <p className="text-xs leading-relaxed text-[#b06000]">{warning}</p>
+        <p className="text-xs leading-relaxed text-warning">{warning}</p>
       ) : null}
-      {message ? <p className="text-xs text-[#137333]">{message}</p> : null}
+      {message ? <p className="text-xs text-success">{message}</p> : null}
       {error ? (
         <p className="text-xs leading-relaxed text-danger">{error}</p>
       ) : null}
@@ -269,7 +269,7 @@ export function FollowUpControls({
                 className={`rounded-full px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
                   confirming.action === "cancel"
                     ? "bg-danger"
-                    : "bg-[#1a73e8]"
+                    : "bg-brand"
                 }`}
               >
                 {busy ? "Aplicando…" : confirming.cta}

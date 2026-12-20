@@ -36,11 +36,11 @@ function todayInputValue() {
 function statusDotClass(status: QuoteCommercialStatus) {
   switch (status) {
     case "ACCEPTED":
-      return "bg-[#137333]";
+      return "bg-success-solid";
     case "REJECTED":
-      return "bg-[#c5221f]";
+      return "bg-danger-solid";
     case "SENT":
-      return "bg-[#b06000]";
+      return "bg-warning-solid";
     default:
       return "bg-neutral-400";
   }
@@ -207,7 +207,7 @@ export function ProjectClosePanel({
                       className={`rounded-xl border px-3 py-3 text-left transition ${
                         active
                           ? approved
-                            ? "border-[#137333] bg-[#e6f4ea] ring-1 ring-[#137333]"
+                            ? "border-success-solid bg-success-soft ring-1 ring-success-solid"
                             : "border-danger-border bg-danger-soft ring-1 ring-danger-border"
                           : "border-border bg-surface hover:border-primary"
                       }`}
@@ -215,7 +215,7 @@ export function ProjectClosePanel({
                       <span className="flex items-center gap-2">
                         <span
                           className={`h-2.5 w-2.5 rounded-full ${
-                            approved ? "bg-[#137333]" : "bg-[#c5221f]"
+                            approved ? "bg-success-solid" : "bg-danger-solid"
                           }`}
                         />
                         <span className="text-sm font-semibold text-foreground">
@@ -335,7 +335,7 @@ export function ProjectClosePanel({
                 : ""}
             </p>
             {amountWarning ? (
-              <p className="rounded-lg bg-[#fef7e0] px-3 py-2 text-xs text-[#b06000]">
+              <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
                 {amountWarning}
               </p>
             ) : null}
@@ -375,7 +375,7 @@ export function ProjectClosePanel({
             type="button"
             disabled={busy}
             onClick={() => void submit()}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {busy ? "Cerrando…" : "Confirmar cierre"}
           </button>

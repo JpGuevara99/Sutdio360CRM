@@ -626,7 +626,7 @@ export function QuoteBuilder({
               {QUOTE_COMMERCIAL_STATUS_LABELS[commercialStatus]}
             </span>
             {dirty ? (
-              <span className="ml-2 font-normal normal-case text-[#b06000]">
+              <span className="ml-2 font-normal normal-case text-warning">
                 · Cambios sin guardar
               </span>
             ) : null}
@@ -653,7 +653,7 @@ export function QuoteBuilder({
               "dd/MM/yyyy HH:mm",
             )}
             {draftSavedAt ? (
-              <span className="ml-2 text-[#137333]">
+              <span className="ml-2 text-success">
                 · Guardada{" "}
                 {draftSavedAt.toLocaleTimeString("es-CL", {
                   hour: "2-digit",
@@ -695,7 +695,7 @@ export function QuoteBuilder({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             Añadir materiales
           </button>
@@ -760,8 +760,8 @@ export function QuoteBuilder({
                 const labor = isLaborCategory(line.categoryName);
                 const qtyClass =
                   line.quantity > 0
-                    ? "bg-[#e6f4ea] text-[#137333]"
-                    : "bg-[#fce8e6] text-[#c5221f]";
+                    ? "bg-success-soft text-success"
+                    : "bg-danger-soft text-danger";
                 return (
                   <tr key={line.id} className="hover:bg-surface-muted/60">
                     <td className="px-3 py-2 text-muted">{itemIndex}</td>
@@ -907,7 +907,7 @@ export function QuoteBuilder({
                       className={`px-3 py-2 text-right tabular-nums font-medium ${
                         sub > 0
                           ? "text-foreground"
-                          : "bg-[#fce8e6] text-[#c5221f]"
+                          : "bg-danger-soft text-danger"
                       }`}
                     >
                       {formatClp(sub)}
@@ -1305,7 +1305,7 @@ export function QuoteBuilder({
                 type="button"
                 disabled={leaving}
                 onClick={() => void saveAndLeave()}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               >
                 {leaving ? "Guardando…" : "Guardar y salir"}
               </button>

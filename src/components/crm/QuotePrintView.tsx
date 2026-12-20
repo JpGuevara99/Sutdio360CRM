@@ -224,7 +224,7 @@ export function QuotePrintView({
           <button
             type="button"
             onClick={() => openDriveConfirm("download-and-upload")}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             Descargar y subir al Drive
           </button>
@@ -234,7 +234,7 @@ export function QuotePrintView({
             {detailed ? "Presupuesto detallado" : "Presupuesto sin detalles"}
           </p>
           {message ? (
-            <p className="text-sm text-[#137333]">{message}</p>
+            <p className="text-sm text-success">{message}</p>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
@@ -477,7 +477,7 @@ export function QuotePrintView({
                     onClick={() =>
                       void exportToDrive(driveIntent === "download-and-upload")
                     }
-                    className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white"
                   >
                     Continuar
                   </button>
@@ -486,7 +486,7 @@ export function QuotePrintView({
             ) : null}
             {drivePhase === "uploading" ? (
               <div className="py-4 text-center">
-                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#1a73e8] border-t-transparent" />
+                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                 <p className="text-sm font-medium text-foreground">
                   Generando y subiendo PDF…
                 </p>
@@ -510,7 +510,7 @@ export function QuotePrintView({
                     href={driveFile.webViewLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="mb-4 inline-flex text-sm font-medium text-[#1a73e8] hover:underline"
+                    className="mb-4 inline-flex text-sm font-medium text-primary-text hover:underline"
                   >
                     Abrir en Drive
                   </a>
@@ -519,7 +519,7 @@ export function QuotePrintView({
                   <button
                     type="button"
                     onClick={() => setDrivePhase("idle")}
-                    className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white"
                   >
                     Cerrar
                   </button>

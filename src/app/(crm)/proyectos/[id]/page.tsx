@@ -445,7 +445,7 @@ export default async function ProjectDetailPage({
                         Abrir carpeta del proyecto
                       </a>
                     ) : project.driveSyncPending ? (
-                      <span className="text-[#b06000]">
+                      <span className="text-warning">
                         Sync pendiente — usa Reintentar Drive
                       </span>
                     ) : (
@@ -469,8 +469,8 @@ export default async function ProjectDetailPage({
         </div>
 
         {project.deletedAt ? (
-          <section className="rounded-xl border border-[#d93025]/40 bg-[#d93025]/5 p-4">
-            <p className="text-sm text-[#d93025]">
+          <section className="rounded-xl border border-danger/40 bg-danger-solid/5 p-4">
+            <p className="text-sm text-danger">
               Este proyecto está en la Papelera de Reciclaje. Restáuralo desde{" "}
               <Link href="/papelera" className="underline">
                 Papelera de Reciclaje
@@ -522,7 +522,7 @@ function Stat({
       <p
         className={`mt-1 truncate text-lg font-semibold tabular-nums ${
           tone === "good"
-            ? "text-emerald-600"
+            ? "text-success"
             : tone === "bad"
               ? "text-danger"
               : "text-foreground"

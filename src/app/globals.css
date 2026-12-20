@@ -4,46 +4,81 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8f9fa;
-  --foreground: #202124;
+  /* Estilo 2026: morado #5932EA, tarjetas blancas redondeadas, fondo lavanda muy claro */
+  --background: #f6f7fb;
+  --foreground: #292d32;
   --surface: #ffffff;
-  --surface-muted: #f8f9fa;
-  --border: #dadce0;
-  --primary: #1a73e8;
-  --primary-hover: #1765cc;
-  --primary-soft: #e8f0fe;
-  --primary-text: #1967d2;
-  --muted: #5f6368;
-  --muted-strong: #3c4043;
-  --danger: #c5221f;
-  --danger-soft: #fce8e6;
-  --danger-border: #f28b82;
-  --hover: #e8eaed;
-  --sidebar: #f8f9fa;
-  --overlay: rgb(0 0 0 / 0.25);
-  --shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  --surface-muted: #f9fafd;
+  --border: #e7e9f2;
+  --card-border: #eef0f7;
+  --primary: #5932ea;
+  --primary-hover: #4a25d6;
+  --primary-soft: #f1edff;
+  --primary-text: #4c24e0;
+  --muted: #6b7090;
+  --muted-strong: #3f4462;
+  --danger: #c62828;
+  --danger-soft: #ffecec;
+  --danger-border: #f5a3a3;
+  --hover: #f3f1fb;
+  --sidebar: #ffffff;
+  --overlay: rgb(20 16 40 / 0.3);
+  --shadow: 0 12px 32px rgb(40 30 90 / 0.14);
+  --card-shadow: 0 10px 40px rgb(205 214 238 / 0.45);
+  /* Botones sólidos (texto blanco encima) */
+  --brand: #5932ea;
+  --brand-hover: #4a25d6;
+  --danger-solid: #d93025;
+  --danger-solid-hover: #b3261e;
+  --success: #0b7a4b;
+  --success-soft: #e3f8ee;
+  --success-solid: #0e8a57;
+  --warning: #9a5b00;
+  --warning-soft: #fff4de;
+  --warning-solid: #b26a00;
+  --chart-muted: #cfc4ff;
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #1f1f1f;
-  --foreground: #e8eaed;
-  --surface: #292a2d;
-  --surface-muted: #202124;
-  --border: #3c4043;
-  --primary: #8ab4f8;
-  --primary-hover: #aecbfa;
-  --primary-soft: #394457;
-  --primary-text: #8ab4f8;
-  --muted: #9aa0a6;
-  --muted-strong: #bdc1c6;
-  --danger: #f28b82;
-  --danger-soft: #5f2120;
-  --danger-border: #f28b82;
-  --hover: #3c4043;
-  --sidebar: #202124;
-  --overlay: rgb(0 0 0 / 0.5);
-  --shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  --background: #13121b;
+  --foreground: #ecebf5;
+  --surface: #1d1c28;
+  --surface-muted: #181722;
+  --border: #2e2c3d;
+  --card-border: #2a2839;
+  --primary: #9c86ff;
+  --primary-hover: #b3a3ff;
+  --primary-soft: #2d2650;
+  --primary-text: #b9a9ff;
+  --muted: #a3a1b8;
+  --muted-strong: #cbc9dc;
+  --danger: #ff8a80;
+  --danger-soft: #4a1e22;
+  --danger-border: #ff8a80;
+  --hover: #2a2838;
+  --sidebar: #1a1924;
+  --overlay: rgb(0 0 0 / 0.55);
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --card-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  --brand: #6d4cff;
+  --brand-hover: #7f62ff;
+  --danger-solid: #e5484d;
+  --danger-solid-hover: #ce3b40;
+  --success: #4ade9b;
+  --success-soft: #133528;
+  --success-solid: #1e9e63;
+  --warning: #f5b547;
+  --warning-soft: #3a2a10;
+  --warning-solid: #b26a00;
+  --chart-muted: #4a3f80;
+}
+
+@theme {
+  /* Esquinas más redondeadas en toda la app */
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
 }
 
 @theme inline {
@@ -63,7 +98,27 @@ html.dark {
   --color-danger-border: var(--danger-border);
   --color-hover: var(--hover);
   --color-sidebar: var(--sidebar);
-  --font-sans: var(--font-plus-jakarta);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-solid: var(--success-solid);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-solid: var(--warning-solid);
+  --font-sans: var(--font-poppins);
+  --shadow-card: var(--card-shadow);
+}
+
+/*
+ * Tarjetas: toda superficie blanca redondeada con borde pasa a sombra suave
+ * (estilo del Figma). Las que ya traen su propia sombra (modales) no se tocan.
+ */
+.bg-surface.border:is(.rounded-xl, .rounded-2xl):not(:is([class*="shadow-md"], [class*="shadow-lg"], [class*="shadow-xl"], [class*="shadow-2xl"])) {
+  border-color: var(--card-border);
+  box-shadow: var(--card-shadow);
 }
 
 html {
@@ -81,7 +136,7 @@ select option {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-plus-jakarta), "Segoe UI", sans-serif;
+  font-family: var(--font-poppins), "Segoe UI", sans-serif;
 }
 
 .crm-content > main {

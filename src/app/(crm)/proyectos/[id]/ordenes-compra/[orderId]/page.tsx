@@ -33,7 +33,7 @@ export default async function PurchaseOrderPreviewPage({
     <>
       <TopBar
         title={`Orden de compra ${formatPurchaseOrderCode(order.number)}`}
-        backHref={from === "gastos" ? "/gastos" : `/proyectos/${id}`}
+        backHref={from === "gastos" ? "/finanzas" : `/proyectos/${id}`}
         crumbs={projectCrumbs(project.client, project)}
       />
       <PageBody className="print:p-0">
@@ -48,8 +48,8 @@ export default async function PurchaseOrderPreviewPage({
             commercialAddress: company.commercialAddress,
             phone: company.phone,
           }}
-          backHref={from === "gastos" ? "/gastos" : `/proyectos/${id}#gastos`}
-          backLabel={from === "gastos" ? "Volver a Gastos" : "Volver al proyecto"}
+          backHref={from === "gastos" ? "/finanzas" : `/proyectos/${id}#gastos`}
+          backLabel={from === "gastos" ? "Volver a Finanzas" : "Volver al proyecto"}
         />
       </PageBody>
     </>

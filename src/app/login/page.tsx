@@ -68,7 +68,7 @@ export default function LoginPage() {
             type="button"
             disabled={busy || loading}
             onClick={() => void handleGoogle()}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1a73e8] px-4 py-3 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-3 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             Continuar con Google
           </button>
@@ -77,7 +77,7 @@ export default function LoginPage() {
         {process.env.NODE_ENV === "development" && (
           <div className={configured ? "mt-3 space-y-3" : "space-y-3"}>
             {!configured ? (
-              <p className="rounded-lg bg-[#fef7e0] px-3 py-2 text-sm text-[#b06000]">
+              <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
                 Firebase aún no está configurado. Usa modo desarrollo para
                 probar el CRM en local.
               </p>
@@ -92,7 +92,7 @@ export default function LoginPage() {
               className={`w-full rounded-full px-4 py-3 text-sm font-medium ${
                 configured
                   ? "border border-border bg-surface text-muted-strong hover:bg-surface-muted"
-                  : "bg-[#1a73e8] text-white hover:bg-[#1765cc]"
+                  : "bg-brand text-white hover:bg-brand-hover"
               }`}
             >
               Entrar en modo desarrollo
@@ -100,7 +100,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        {error ? <p className="mt-4 text-sm text-[#d93025]">{error}</p> : null}
+        {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
       </div>
     </main>
   );

@@ -84,6 +84,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // El módulo Gastos pasó a llamarse Finanzas: los enlaces viejos siguen sirviendo.
+  async redirects() {
+    return [{ source: "/gastos", destination: "/finanzas", permanent: true }];
+  },
 };
 
 export default nextConfig;

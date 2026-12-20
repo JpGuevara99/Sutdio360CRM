@@ -1,6 +1,7 @@
 import type {
   MaterialUnit,
   ProjectExpenseCategory,
+  ProjectPaymentMethod,
   ProjectStatus,
   VisitSource,
 } from "@/lib/crm/types";
@@ -52,6 +53,21 @@ export const PROJECT_EXPENSE_CATEGORY_LABELS: Record<
 export const PROJECT_EXPENSE_CATEGORIES = Object.keys(
   PROJECT_EXPENSE_CATEGORY_LABELS,
 ) as ProjectExpenseCategory[];
+
+export const PROJECT_PAYMENT_METHOD_LABELS: Record<
+  ProjectPaymentMethod,
+  string
+> = {
+  TRANSFERENCIA: "Transferencia",
+  EFECTIVO: "Efectivo",
+  CHEQUE: "Cheque",
+  TARJETA: "Tarjeta",
+  OTRO: "Otro",
+};
+
+export const PROJECT_PAYMENT_METHODS = Object.keys(
+  PROJECT_PAYMENT_METHOD_LABELS,
+) as ProjectPaymentMethod[];
 
 export function clientFullName(client: {
   firstName: string;

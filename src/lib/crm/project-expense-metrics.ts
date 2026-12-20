@@ -1,11 +1,16 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { clientFullName } from "@/lib/crm/labels";
 import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  serializePayment,
+  type SerializedPayment,
+} from "@/lib/crm/project-payments";
 import type {
   Client,
   Project,
   ProjectExpense,
   ProjectExpenseCategory,
+  ProjectPayment,
   PipelineStage,
   Quote,
 } from "@/lib/crm/types";
@@ -27,6 +32,13 @@ export type ExpenseProjectRow = {
   totalExpenses: number;
   netAmount: number;
   expenseCount: number;
+  /** Pagos del cliente (todo el proyecto, sin filtro de fechas) */
+  totalPaid: number;
+  /** Deuda del cliente: monto acordado − pagado */
+  pendingCollection: number;
+  /** Disponible real: pagado − gastos (todo el proyecto) */
+  cashAvailable: number;
+  paymentCount: number;
 };
 
 export type ExecutionExpenseProjectRow = {
@@ -39,6 +51,13 @@ export type ExecutionExpenseProjectRow = {
   totalExpenses: number;
   remainingBudget: number;
   expenseCount: number;
+  /** Pagos del cliente (todo el proyecto, sin filtro de fechas) */
+  totalPaid: number;
+  /** Deuda del cliente: monto acordado − pagado */
+  pendingCollection: number;
+  /** Disponible real: pagado − gastos (todo el proyecto) */
+  cashAvailable: number;
+  paymentCount: number;
 };
 
 export type ExpensePeriodBucket = {
@@ -59,6 +78,13 @@ export type ExpenseDashboard = {
   executionRows: ExecutionExpenseProjectRow[];
   buckets: ExpensePeriodBucket[];
   expensesByProject: Record<string, SerializedExpense[]>;
+  paymentsByProject: Record<string, SerializedPayment[]>;
+  /** Pagos recibidos de proyectos concretados y en ejecución visibles */
+  paidAmount: number;
+  /** Lo que los clientes aún deben (solo saldos positivos) */
+  pendingAmount: number;
+  /** Disponible real sumado: pagos − gastos de esos proyectos */
+  availableAmount: number;
 };
 
 export type SerializedExpense = {
@@ -167,6 +193,7 @@ export function serializeExpense(expense: ProjectExpense): SerializedExpense {
 export function buildExpenseDashboard(input: {
   projects: Array<Project & { client: Client }>;
   expenses: ProjectExpense[];
+  payments?: ProjectPayment[];
   executionProjects?: Array<Project & { client: Client }>;
   approvedBudgetByProject?: Map<string, number>;
   from: Date | null;
@@ -189,6 +216,33 @@ export function buildExpenseDashboard(input: {
     expensesByProject.set(expense.projectId, list);
   }
 
+  // Pagos, deuda y disponible son el estado de todo el proyecto: no dependen
+  // del rango de fechas (un pie pagado el año pasado sigue contando).
+  const paymentsByProject = new Map<string, ProjectPayment[]>();
+  for (const payment of input.payments ?? []) {
+    const list = paymentsByProject.get(payment.projectId) ?? [];
+    list.push(payment);
+    paymentsByProject.set(payment.projectId, list);
+  }
+  const lifetimeExpenseByProject = new Map<string, number>();
+  for (const expense of input.expenses) {
+    lifetimeExpenseByProject.set(
+      expense.projectId,
+      (lifetimeExpenseByProject.get(expense.projectId) ?? 0) + expense.amount,
+    );
+  }
+  function paymentFigures(projectId: string, agreed: number) {
+    const list = paymentsByProject.get(projectId) ?? [];
+    const totalPaid = list.reduce((sum, item) => sum + item.amount, 0);
+    return {
+      totalPaid,
+      pendingCollection: agreed - totalPaid,
+      cashAvailable:
+        totalPaid - (lifetimeExpenseByProject.get(projectId) ?? 0),
+      paymentCount: list.length,
+    };
+  }
+
   const rows: ExpenseProjectRow[] = concreted
     .filter((project) => inRange(project.closedAt!, input.from, input.to))
     .map((project) => {
@@ -207,6 +261,7 @@ export function buildExpenseDashboard(input: {
         totalExpenses,
         netAmount: closedAmount - totalExpenses,
         expenseCount: list.length,
+        ...paymentFigures(project.id, closedAmount),
       };
     })
     .filter((row) => {
@@ -234,6 +289,7 @@ export function buildExpenseDashboard(input: {
         totalExpenses,
         remainingBudget: approvedBudget - totalExpenses,
         expenseCount: list.length,
+        ...paymentFigures(project.id, approvedBudget),
       };
     })
     .filter((row) => {
@@ -272,11 +328,18 @@ export function buildExpenseDashboard(input: {
   );
 
   const expensesByProjectJson: Record<string, SerializedExpense[]> = {};
+  const paymentsByProjectJson: Record<string, SerializedPayment[]> = {};
   for (const row of [...rows, ...executionRows]) {
     expensesByProjectJson[row.projectId] = (
       expensesByProject.get(row.projectId) ?? []
     ).map(serializeExpense);
+    paymentsByProjectJson[row.projectId] = [
+      ...(paymentsByProject.get(row.projectId) ?? []),
+    ]
+      .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime())
+      .map(serializePayment);
   }
+  const allRows = [...rows, ...executionRows];
 
   return {
     projectCount: rows.length,
@@ -289,5 +352,12 @@ export function buildExpenseDashboard(input: {
     executionRows,
     buckets,
     expensesByProject: expensesByProjectJson,
+    paymentsByProject: paymentsByProjectJson,
+    paidAmount: allRows.reduce((sum, row) => sum + row.totalPaid, 0),
+    pendingAmount: allRows.reduce(
+      (sum, row) => sum + Math.max(0, row.pendingCollection),
+      0,
+    ),
+    availableAmount: allRows.reduce((sum, row) => sum + row.cashAvailable, 0),
   };
 }

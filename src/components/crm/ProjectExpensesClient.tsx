@@ -18,6 +18,8 @@ import {
 } from "@/components/crm/ExpenseAttachments";
 import { EntryTypeSwitch } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
+import { ProjectPaymentsSection } from "@/components/crm/ProjectPaymentsSection";
+import type { SerializedPayment } from "@/lib/crm/project-payments";
 import {
   ListPagination,
   ListSearchInput,
@@ -142,6 +144,9 @@ export function ProjectExpensesClient({
   );
   const selectedExpenses = selectedId
     ? (data.expensesByProject[selectedId] ?? [])
+    : [];
+  const selectedPayments = selectedId
+    ? (data.paymentsByProject?.[selectedId] ?? [])
     : [];
 
   const maxBucket = Math.max(1, ...data.buckets.map((b) => b.amount));
@@ -302,7 +307,7 @@ export function ProjectExpensesClient({
         </p>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Proyectos concretados"
           value={String(data.projectCount)}
@@ -311,7 +316,22 @@ export function ProjectExpensesClient({
           label="Monto original"
           value={formatClp(data.originalAmount)}
         />
+        <StatCard
+          label="Pagos recibidos"
+          value={formatClp(data.paidAmount ?? 0)}
+          tone="good"
+        />
+        <StatCard
+          label="Por cobrar a clientes"
+          value={formatClp(data.pendingAmount ?? 0)}
+          tone={(data.pendingAmount ?? 0) > 0 ? "warn" : undefined}
+        />
         <StatCard label="Gastos" value={formatClp(data.expenseAmount)} />
+        <StatCard
+          label="Disponible (pagos − gastos)"
+          value={formatClp(data.availableAmount ?? 0)}
+          tone={(data.availableAmount ?? 0) >= 0 ? "good" : "bad"}
+        />
         <StatCard
           label="Resultado"
           value={formatClp(data.result)}
@@ -472,9 +492,18 @@ export function ProjectExpensesClient({
                       Presupuesto aprobado
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
-                      Gastos registrados
+                      Pagado
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
+                      Por cobrar
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos registrados
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Pagado por el cliente − gastos"
+                    >
                       Disponible
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
@@ -506,17 +535,18 @@ export function ProjectExpensesClient({
                       <td className="px-4 py-2.5 text-right tabular-nums">
                         {formatClp(row.approvedBudget)}
                       </td>
+                      <PaidCells row={row} />
                       <td className="px-4 py-2.5 text-right tabular-nums">
                         {formatClp(row.totalExpenses)}
                       </td>
                       <td
                         className={`px-4 py-2.5 text-right tabular-nums font-medium ${
-                          row.remainingBudget >= 0
+                          row.cashAvailable >= 0
                             ? "text-emerald-600"
                             : "text-danger"
                         }`}
                       >
-                        {formatClp(row.remainingBudget)}
+                        {formatClp(row.cashAvailable)}
                       </td>
                       <td className="px-4 py-2.5 text-right text-muted">
                         {row.expenseCount}
@@ -579,9 +609,24 @@ export function ProjectExpensesClient({
                       Original
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
-                      Gastos
+                      Pagado
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
+                      Por cobrar
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Pagado por el cliente − gastos"
+                    >
+                      Disponible
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Monto original − gastos"
+                    >
                       Resultado
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
@@ -612,8 +657,18 @@ export function ProjectExpensesClient({
                       <td className="px-4 py-2.5 text-right tabular-nums">
                         {formatClp(row.closedAmount)}
                       </td>
+                      <PaidCells row={row} />
                       <td className="px-4 py-2.5 text-right tabular-nums">
                         {formatClp(row.totalExpenses)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums ${
+                          row.cashAvailable >= 0
+                            ? "text-emerald-600"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.cashAvailable)}
                       </td>
                       <td
                         className={`px-4 py-2.5 text-right tabular-nums font-medium ${
@@ -644,6 +699,7 @@ export function ProjectExpensesClient({
         <ExpenseHistoryPanel
           row={selectedRow}
           expenses={selectedExpenses}
+          payments={selectedPayments}
           onClose={() => setSelectedId(null)}
           onAdd={() => openAdd(selectedRow.projectId)}
           onEdit={openEdit}
@@ -883,6 +939,27 @@ function filterExpenseRows<
   );
 }
 
+function PaidCells({
+  row,
+}: {
+  row: { totalPaid: number; pendingCollection: number };
+}) {
+  return (
+    <>
+      <td className="px-4 py-2.5 text-right tabular-nums text-emerald-600">
+        {formatClp(row.totalPaid)}
+      </td>
+      <td
+        className={`px-4 py-2.5 text-right tabular-nums ${row.pendingCollection > 0 ? "text-amber-600" : "text-muted"}`}
+        title={row.pendingCollection < 0 ? "Pagado de más" : undefined}
+      >
+        {row.pendingCollection < 0 ? "+" : ""}
+        {formatClp(Math.abs(row.pendingCollection))}
+      </td>
+    </>
+  );
+}
+
 function StatCard({
   label,
   value,
@@ -890,7 +967,7 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  tone?: "good" | "bad";
+  tone?: "good" | "bad" | "warn";
 }) {
   return (
     <article className="rounded-xl border border-border bg-surface p-4 shadow-sm">
@@ -903,7 +980,9 @@ function StatCard({
             ? "text-emerald-600"
             : tone === "bad"
               ? "text-danger"
-              : "text-foreground"
+              : tone === "warn"
+                ? "text-amber-600"
+                : "text-foreground"
         }`}
       >
         {value}
@@ -915,6 +994,7 @@ function StatCard({
 function ExpenseHistoryPanel({
   row,
   expenses,
+  payments,
   onClose,
   onAdd,
   onEdit,
@@ -929,6 +1009,7 @@ function ExpenseHistoryPanel({
   onPurchaseOrdersChanged: () => void;
   row: ExpenseProjectRow | ExecutionExpenseProjectRow;
   expenses: SerializedExpense[];
+  payments: SerializedPayment[];
   onClose: () => void;
   onAdd: () => void;
   onEdit: (expense: SerializedExpense) => void;
@@ -947,7 +1028,7 @@ function ExpenseHistoryPanel({
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
-              Historial de gastos
+              Pagos y gastos
             </p>
             <h2 className="truncate text-lg font-semibold text-foreground">
               {formatEntityCode(row.publicCode)}
@@ -981,12 +1062,38 @@ function ExpenseHistoryPanel({
             </p>
           )}
           <p className="flex justify-between gap-3">
+            <span className="text-muted">Pagado por el cliente</span>
+            <span className="tabular-nums text-emerald-600">
+              {formatClp(row.totalPaid)}
+            </span>
+          </p>
+          <p className="flex justify-between gap-3">
+            <span className="text-muted">
+              {row.pendingCollection < 0 ? "Pagado de más" : "Por cobrar"}
+            </span>
+            <span
+              className={`tabular-nums ${row.pendingCollection > 0 ? "text-amber-600" : ""}`}
+            >
+              {formatClp(Math.abs(row.pendingCollection))}
+            </span>
+          </p>
+          <p className="flex justify-between gap-3">
             <span className="text-muted">Gastos</span>
             <span className="tabular-nums">{formatClp(row.totalExpenses)}</span>
           </p>
+          <p className="flex justify-between gap-3 font-medium">
+            <span title="Pagado por el cliente − gastos">Disponible</span>
+            <span
+              className={`tabular-nums ${
+                row.cashAvailable >= 0 ? "text-emerald-600" : "text-danger"
+              }`}
+            >
+              {formatClp(row.cashAvailable)}
+            </span>
+          </p>
           {row.kind === "closed" ? (
-            <p className="flex justify-between gap-3 font-medium">
-              <span>Resultado</span>
+            <p className="flex justify-between gap-3">
+              <span className="text-muted">Resultado (monto − gastos)</span>
               <span
                 className={`tabular-nums ${
                   row.netAmount >= 0 ? "text-emerald-600" : "text-danger"
@@ -996,8 +1103,8 @@ function ExpenseHistoryPanel({
               </span>
             </p>
           ) : (
-            <p className="flex justify-between gap-3 font-medium">
-              <span>Disponible</span>
+            <p className="flex justify-between gap-3">
+              <span className="text-muted">Presupuesto − gastos</span>
               <span
                 className={`tabular-nums ${
                   row.remainingBudget >= 0 ? "text-emerald-600" : "text-danger"
@@ -1016,6 +1123,17 @@ function ExpenseHistoryPanel({
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <div className="mb-5">
+            <ProjectPaymentsSection
+              key={row.projectId}
+              projectId={row.projectId}
+              payments={payments}
+              canAdd
+              pendingCollection={row.pendingCollection}
+              compact
+              onChanged={onPurchaseOrdersChanged}
+            />
+          </div>
+          <div className="mb-5">
             <ProjectPurchaseOrdersSection
               key={row.projectId}
               projectId={row.projectId}
@@ -1028,7 +1146,7 @@ function ExpenseHistoryPanel({
             />
           </div>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-medium text-foreground">Entradas</h3>
+            <h3 className="text-sm font-medium text-foreground">Gastos</h3>
             <button
               type="button"
               onClick={onAdd}

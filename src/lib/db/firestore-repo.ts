@@ -21,6 +21,8 @@ import type {
   ExpenseAttachment,
   ProjectExpense,
   ProjectExpenseCategory,
+  ProjectPayment,
+  ProjectPaymentMethod,
   Supplier,
   ProjectNote,
   ProjectStatus,
@@ -417,6 +419,97 @@ export async function getProjectExpenseById(
     .get();
   if (!snap.exists) return null;
   return mapProjectExpense(snap.id, snap.data()!);
+}
+
+function mapProjectPayment(id: string, data: DocumentData): ProjectPayment {
+  return {
+    id,
+    projectId: data.projectId,
+    amount: Number(data.amount ?? 0),
+    paymentDate: toDate(data.paymentDate ?? data.createdAt),
+    method: (data.method ?? "TRANSFERENCIA") as ProjectPaymentMethod,
+    description: String(data.description ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export async function listAllProjectPayments(): Promise<ProjectPayment[]> {
+  const docs = await readCollection("projectPayments");
+  return docs
+    .map((d) => mapProjectPayment(d.id, d.data))
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function listProjectPayments(
+  projectId: string,
+): Promise<ProjectPayment[]> {
+  const snap = await getAdminDb()
+    .collection("projectPayments")
+    .where("projectId", "==", projectId)
+    .get();
+  return snap.docs
+    .map((doc) => mapProjectPayment(doc.id, doc.data()))
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function createProjectPayment(input: {
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  description: string;
+}): Promise<ProjectPayment> {
+  const id = createId("pay");
+  const now = new Date();
+  const payload = {
+    projectId: input.projectId,
+    amount: input.amount,
+    paymentDate: input.paymentDate,
+    method: input.method,
+    description: input.description.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await getAdminDb().collection("projectPayments").doc(id).set(payload);
+  return mapProjectPayment(id, payload);
+}
+
+export async function updateProjectPayment(
+  paymentId: string,
+  data: Partial<
+    Pick<ProjectPayment, "amount" | "paymentDate" | "method" | "description">
+  >,
+): Promise<ProjectPayment> {
+  const ref = getAdminDb().collection("projectPayments").doc(paymentId);
+  const existing = await ref.get();
+  if (!existing.exists) throw new Error("Payment not found");
+  await ref.update(
+    stripUndefined({
+      amount: data.amount,
+      paymentDate: data.paymentDate,
+      method: data.method,
+      description: data.description?.trim(),
+      updatedAt: new Date(),
+    }),
+  );
+  const fresh = await ref.get();
+  return mapProjectPayment(fresh.id, fresh.data()!);
+}
+
+export async function deleteProjectPayment(paymentId: string): Promise<void> {
+  await getAdminDb().collection("projectPayments").doc(paymentId).delete();
+}
+
+export async function getProjectPaymentById(
+  paymentId: string,
+): Promise<ProjectPayment | null> {
+  const snap = await getAdminDb()
+    .collection("projectPayments")
+    .doc(paymentId)
+    .get();
+  if (!snap.exists) return null;
+  return mapProjectPayment(snap.id, snap.data()!);
 }
 
 function mapPurchaseOrderLine(raw: unknown): PurchaseOrderLine {
@@ -1175,6 +1268,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
   for (const collection of [
     "projectNotes",
     "projectExpenses",
+    "projectPayments",
     "purchaseOrders",
     "visits",
     "fileRefs",

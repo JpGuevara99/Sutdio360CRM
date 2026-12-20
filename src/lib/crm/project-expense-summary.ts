@@ -3,6 +3,10 @@ import {
   serializeExpense,
   type SerializedExpense,
 } from "@/lib/crm/project-expense-metrics";
+import {
+  serializePayment,
+  type SerializedPayment,
+} from "@/lib/crm/project-payments";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
 import { buildQuoteTotals, percentsFromQuote } from "@/lib/crm/quote-summary";
 import { PROJECT_EXPENSE_CATEGORIES } from "@/lib/crm/labels";
@@ -28,8 +32,16 @@ export type ProjectExpenseSummary = {
   /** Monto de cierre o presupuesto aprobado (con IVA si la cotización lo lleva) */
   referenceAmount: number | null;
   totalExpenses: number;
-  /** referenceAmount − gastos; null si no hay referencia */
+  /** Resultado proyectado: referenceAmount − gastos; null si no hay referencia */
   balance: number | null;
+  /** Suma de los pagos que el cliente ya hizo */
+  totalPaid: number;
+  /** Deuda del cliente: referenceAmount − pagado (negativo = pagó de más) */
+  pendingCollection: number | null;
+  /** Lo realmente disponible: pagado − gastos */
+  cashAvailable: number;
+  /** Pagos del cliente, más recientes primero */
+  payments: SerializedPayment[];
   byCategory: Array<{
     category: ProjectExpenseCategory;
     amount: number;
@@ -69,8 +81,9 @@ export async function loadProjectExpenseSummary(
   project: Project,
   options?: { quotes?: Quote[]; quoteTotals?: Map<string, number> },
 ): Promise<ProjectExpenseSummary> {
-  const [expenses, stages, quotes] = await Promise.all([
+  const [expenses, payments, stages, quotes] = await Promise.all([
     db.listProjectExpenses(project.id),
+    db.listProjectPayments(project.id),
     db.listPipelineStages(),
     options?.quotes ?? db.listQuotesByProject(project.id),
   ]);
@@ -102,6 +115,13 @@ export async function loadProjectExpenseSummary(
   );
   const totalExpenses = sorted.reduce((sum, item) => sum + item.amount, 0);
 
+  const sortedPayments = [...payments].sort(
+    (a, b) =>
+      b.paymentDate.getTime() - a.paymentDate.getTime() ||
+      b.createdAt.getTime() - a.createdAt.getTime(),
+  );
+  const totalPaid = sortedPayments.reduce((sum, item) => sum + item.amount, 0);
+
   const byCategory = PROJECT_EXPENSE_CATEGORIES.map((category) => {
     const items = sorted.filter((item) => item.category === category);
     return {
@@ -119,6 +139,11 @@ export async function loadProjectExpenseSummary(
     referenceAmount,
     totalExpenses,
     balance: referenceAmount == null ? null : referenceAmount - totalExpenses,
+    totalPaid,
+    pendingCollection:
+      referenceAmount == null ? null : referenceAmount - totalPaid,
+    cashAvailable: totalPaid - totalExpenses,
+    payments: sortedPayments.map(serializePayment),
     byCategory,
     expenses: sorted.map(serializeExpense),
   };

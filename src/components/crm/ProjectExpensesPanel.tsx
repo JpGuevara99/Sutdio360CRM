@@ -21,6 +21,8 @@ import {
   uploadExpenseAttachments,
 } from "@/components/crm/ExpenseAttachments";
 import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
+import { ProjectPaymentsSection } from "@/components/crm/ProjectPaymentsSection";
+import { PROJECT_PAYMENT_METHOD_LABELS } from "@/lib/crm/labels";
 import type { ProjectExpenseSummary } from "@/lib/crm/project-expense-summary";
 import type { SerializedExpense } from "@/lib/crm/project-expense-metrics";
 import type { ProjectExpenseCategory } from "@/lib/crm/types";
@@ -215,18 +217,27 @@ export function ProjectExpensesPanel({
   }
 
   // En el panel lateral no ocupamos espacio si el proyecto aún no admite gastos.
-  if (compact && summary && !summary.canAdd && summary.expenses.length === 0) {
+  if (
+    compact &&
+    summary &&
+    !summary.canAdd &&
+    summary.expenses.length === 0 &&
+    summary.payments.length === 0
+  ) {
     return null;
   }
 
   const referenceLabel =
     summary?.kind === "execution" ? "Presupuesto aprobado" : "Monto de cierre";
-  const balanceLabel =
-    summary?.kind === "execution" ? "Disponible" : "Resultado";
-  const usedPercent =
+  const paidPercent =
     summary && summary.referenceAmount && summary.referenceAmount > 0
-      ? (summary.totalExpenses / summary.referenceAmount) * 100
+      ? (summary.totalPaid / summary.referenceAmount) * 100
       : null;
+  const usedPercent =
+    summary && summary.totalPaid > 0
+      ? (summary.totalExpenses / summary.totalPaid) * 100
+      : null;
+  const pending = summary?.pendingCollection ?? null;
   const visibleExpenses =
     summary && compact && !showAll
       ? summary.expenses.slice(0, COMPACT_LIMIT)
@@ -238,12 +249,12 @@ export function ProjectExpensesPanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-medium text-foreground">
-            Gastos de obra
+            Pagos y gastos
           </h3>
           {!compact ? (
             <p className="text-xs text-muted">
-              Lo gastado en la obra frente a lo{" "}
-              {summary?.kind === "execution" ? "presupuestado" : "cobrado"}.
+              Lo disponible es lo que el cliente ya pagó menos lo gastado en la
+              obra. El resto del presupuesto queda como deuda del cliente.
             </p>
           ) : null}
         </div>
@@ -280,63 +291,112 @@ export function ProjectExpensesPanel({
       ) : (
         <>
           {summary.kind ? (
-            <div
-              className={`grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-1 sm:grid-cols-3"}`}
-            >
-              <Figure
-                label={referenceLabel}
-                value={
-                  summary.referenceAmount == null
-                    ? "—"
-                    : formatClp(summary.referenceAmount)
-                }
-                compact={compact}
-              />
-              <Figure
-                label="Gastado"
-                value={formatClp(summary.totalExpenses)}
-                compact={compact}
-              />
-              <Figure
-                label={balanceLabel}
-                value={
-                  summary.balance == null ? "—" : formatClp(summary.balance)
-                }
-                tone={
-                  summary.balance == null
-                    ? undefined
-                    : summary.balance >= 0
-                      ? "good"
-                      : "bad"
-                }
-                compact={compact}
-              />
-            </div>
+            <>
+              <div
+                className={`grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-1 sm:grid-cols-3"}`}
+              >
+                <Figure
+                  label={referenceLabel}
+                  value={
+                    summary.referenceAmount == null
+                      ? "—"
+                      : formatClp(summary.referenceAmount)
+                  }
+                  compact={compact}
+                />
+                <Figure
+                  label="Pagado por el cliente"
+                  value={formatClp(summary.totalPaid)}
+                  tone={summary.totalPaid > 0 ? "good" : undefined}
+                  compact={compact}
+                />
+                <Figure
+                  label={
+                    pending != null && pending < 0 ? "Pagado de más" : "Por cobrar"
+                  }
+                  value={pending == null ? "—" : formatClp(Math.abs(pending))}
+                  tone={pending != null && pending > 0 ? "warn" : undefined}
+                  compact={compact}
+                />
+                <Figure
+                  label="Gastado"
+                  value={formatClp(summary.totalExpenses)}
+                  compact={compact}
+                />
+                <Figure
+                  label="Disponible"
+                  hint={compact ? undefined : "Pagado − gastado"}
+                  value={formatClp(summary.cashAvailable)}
+                  tone={summary.cashAvailable >= 0 ? "good" : "bad"}
+                  emphasis
+                  compact={compact}
+                />
+                <Figure
+                  label={compact ? "Resultado" : "Resultado proyectado"}
+                  hint={compact ? undefined : `${referenceLabel} − gastado`}
+                  value={
+                    summary.balance == null ? "—" : formatClp(summary.balance)
+                  }
+                  tone={
+                    summary.balance == null
+                      ? undefined
+                      : summary.balance >= 0
+                        ? "good"
+                        : "bad"
+                  }
+                  compact={compact}
+                />
+              </div>
+              {summary.cashAvailable < 0 ? (
+                <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
+                  Se ha gastado más de lo que el cliente ha pagado. Conviene
+                  cobrar la siguiente cuota.
+                </p>
+              ) : null}
+            </>
           ) : (
             <p className="text-xs text-muted">
-              Los gastos se registran cuando el proyecto queda aprobado o en
-              ejecución con una cotización aceptada.
+              Los pagos y gastos se registran cuando el proyecto queda aprobado
+              o en ejecución con una cotización aceptada.
             </p>
           )}
 
+          {paidPercent != null ? (
+            <ProgressBar
+              percent={paidPercent}
+              tone="paid"
+              label={`${formatPercent(paidPercent)}% del ${summary.kind === "execution" ? "presupuesto" : "monto"} ya fue pagado por el cliente`}
+            />
+          ) : null}
           {usedPercent != null ? (
-            <div>
-              <div className="h-2 overflow-hidden rounded-full bg-hover">
-                <div
-                  className={`h-full rounded-full ${usedPercent > 100 ? "bg-danger" : usedPercent > 85 ? "bg-amber-500" : "bg-emerald-500"}`}
-                  style={{ width: `${Math.min(100, usedPercent)}%` }}
-                />
-              </div>
-              <p className="mt-1 text-xs text-muted">
-                {usedPercent.toLocaleString("es-CL", {
-                  maximumFractionDigits: 1,
-                })}
-                % de lo{" "}
-                {summary.kind === "execution" ? "presupuestado" : "cobrado"} ya
-                se gastó
-              </p>
+            <ProgressBar
+              percent={usedPercent}
+              tone="used"
+              label={`${formatPercent(usedPercent)}% de lo pagado ya se gastó`}
+            />
+          ) : null}
+
+          {summary.kind || summary.payments.length > 0 ? (
+            <div className="border-t border-border pt-3">
+              <ProjectPaymentsSection
+                projectId={projectId}
+                payments={summary.payments}
+                canAdd={summary.canAdd}
+                pendingCollection={summary.pendingCollection}
+                compact={compact}
+                onChanged={afterChange}
+              />
             </div>
           ) : null}
+
+          <div className="border-t border-border pt-3">
+            <h4 className="text-sm font-medium text-foreground">
+              Gastos de obra{" "}
+              <span className="text-xs font-normal text-muted">
+                ({summary.expenses.length})
+              </span>
+            </h4>
+          </div>
 
           {!compact && summary.byCategory.length > 0 ? (
             <ul className="space-y-1.5">
@@ -445,6 +505,11 @@ export function ProjectExpensesPanel({
                 Ver en la ficha
               </Link>
             </div>
+          ) : null}
+
+          {!compact &&
+          summary.payments.length + summary.expenses.length > 0 ? (
+            <CashMovements summary={summary} />
           ) : null}
 
           <div className="border-t border-border pt-3">
@@ -673,15 +738,21 @@ function Figure({
   label,
   value,
   tone,
+  hint,
+  emphasis = false,
   compact,
 }: {
   label: string;
   value: string;
-  tone?: "good" | "bad";
+  tone?: "good" | "bad" | "warn";
+  hint?: string;
+  emphasis?: boolean;
   compact: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-2">
+    <div
+      className={`rounded-lg border px-3 py-2 ${emphasis ? "border-primary bg-primary-soft/40" : "border-border"}`}
+    >
       <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
         {label}
       </p>
@@ -691,12 +762,139 @@ function Figure({
             ? "text-emerald-600"
             : tone === "bad"
               ? "text-danger"
-              : "text-foreground"
+              : tone === "warn"
+                ? "text-amber-600"
+                : "text-foreground"
         }`}
       >
         {value}
       </p>
+      {hint ? <p className="text-[11px] text-muted">{hint}</p> : null}
     </div>
+  );
+}
+
+function formatPercent(value: number): string {
+  return value.toLocaleString("es-CL", { maximumFractionDigits: 1 });
+}
+
+function ProgressBar({
+  percent,
+  tone,
+  label,
+}: {
+  percent: number;
+  tone: "paid" | "used";
+  label: string;
+}) {
+  const color =
+    tone === "paid"
+      ? "bg-emerald-500"
+      : percent > 100
+        ? "bg-danger"
+        : percent > 85
+          ? "bg-amber-500"
+          : "bg-primary";
+  return (
+    <div>
+      <div className="h-2 overflow-hidden rounded-full bg-hover">
+        <div
+          className={`h-full rounded-full ${color}`}
+          style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+        />
+      </div>
+      <p className="mt-1 text-xs text-muted">{label}</p>
+    </div>
+  );
+}
+
+/**
+ * Pagos y gastos en orden de fecha, con el disponible acumulado después de
+ * cada movimiento. Es el "estado de cuenta" del proyecto.
+ */
+function CashMovements({ summary }: { summary: ProjectExpenseSummary }) {
+  type Movement = {
+    id: string;
+    date: string;
+    createdAt: string;
+    amount: number;
+    label: string;
+    detail: string;
+  };
+  const movements: Movement[] = [
+    ...summary.payments.map((p) => ({
+      id: `p-${p.id}`,
+      date: p.paymentDate,
+      createdAt: p.createdAt,
+      amount: p.amount,
+      label: p.description || "Pago del cliente",
+      detail: `Pago · ${PROJECT_PAYMENT_METHOD_LABELS[p.method]}`,
+    })),
+    ...summary.expenses.map((e) => ({
+      id: `e-${e.id}`,
+      date: e.expenseDate,
+      createdAt: e.createdAt,
+      amount: -e.amount,
+      label: e.description || PROJECT_EXPENSE_CATEGORY_LABELS[e.category],
+      detail: `Gasto · ${PROJECT_EXPENSE_CATEGORY_LABELS[e.category]}`,
+    })),
+  ].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt),
+  );
+  const rows = movements
+    .reduce<Array<Movement & { running: number }>>((acc, m) => {
+      const previous = acc.length > 0 ? acc[acc.length - 1].running : 0;
+      acc.push({ ...m, running: previous + m.amount });
+      return acc;
+    }, [])
+    .reverse();
+
+  return (
+    <details className="rounded-lg border border-border">
+      <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground hover:bg-hover">
+        Movimientos de caja ({rows.length})
+        <span className="ml-2 text-xs font-normal text-muted">
+          pagos y gastos con el disponible acumulado
+        </span>
+      </summary>
+      <div className="max-h-[360px] overflow-auto border-t border-border">
+        <table className="min-w-full text-left text-sm">
+          <thead className="sticky top-0 bg-surface-muted text-xs text-muted">
+            <tr>
+              <th className="px-3 py-2 font-medium">Fecha</th>
+              <th className="px-3 py-2 font-medium">Movimiento</th>
+              <th className="px-3 py-2 text-right font-medium">Monto</th>
+              <th className="px-3 py-2 text-right font-medium">Disponible</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="border-t border-border/70">
+                <td className="whitespace-nowrap px-3 py-2 text-muted">
+                  {formatInTimeZone(new Date(row.date), TZ, "dd/MM/yyyy")}
+                </td>
+                <td className="px-3 py-2">
+                  <p className="text-foreground">{row.label}</p>
+                  <p className="text-xs text-muted">{row.detail}</p>
+                </td>
+                <td
+                  className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${row.amount >= 0 ? "text-emerald-600" : "text-foreground"}`}
+                >
+                  {row.amount >= 0 ? "+ " : "− "}
+                  {formatClp(Math.abs(row.amount))}
+                </td>
+                <td
+                  className={`whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums ${row.running >= 0 ? "text-foreground" : "text-danger"}`}
+                >
+                  {formatClp(row.running)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 

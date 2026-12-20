@@ -18,6 +18,9 @@ import type {
   Project,
   PurchaseOrder,
   Supplier,
+  SupplierPrice,
+  RoofDraft,
+  RoofOptimizerSettings,
   ProjectExpense,
   ProjectExpenseCategory,
   ProjectPayment,
@@ -72,6 +75,9 @@ type StoreShape = {
   purchaseOrders: PurchaseOrder[];
   purchaseOrderValue: number;
   suppliers: Supplier[];
+  supplierPrices: SupplierPrice[];
+  roofDrafts: RoofDraft[];
+  roofOptimizerSettings: RoofOptimizerSettings | null;
   quotes: Quote[];
   quoteLines: QuoteLine[];
   staff: StaffUser[];
@@ -121,6 +127,9 @@ function emptyStore(): StoreShape {
     purchaseOrders: [],
     purchaseOrderValue: 0,
     suppliers: [],
+    supplierPrices: [],
+    roofDrafts: [],
+    roofOptimizerSettings: null,
     quotes: [],
     quoteLines: [],
     staff: [],
@@ -254,6 +263,29 @@ async function load(): Promise<StoreShape> {
       createdAt: new Date(s.createdAt),
       updatedAt: new Date(s.updatedAt ?? s.createdAt),
     }));
+    parsed.supplierPrices = (parsed.supplierPrices ?? []).map((p) => ({
+      ...p,
+      price: Number(p.price ?? 0),
+      note: String(p.note ?? ""),
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt ?? p.createdAt),
+    }));
+    parsed.roofDrafts = (parsed.roofDrafts ?? []).map((d) => ({
+      ...d,
+      projectId: d.projectId ?? null,
+      quoteId: d.quoteId ?? null,
+      showInQuote: Boolean(d.showInQuote),
+      showCostsInQuote: Boolean(d.showCostsInQuote),
+      snapshot: d.snapshot ?? null,
+      createdAt: new Date(d.createdAt),
+      updatedAt: new Date(d.updatedAt ?? d.createdAt),
+    }));
+    parsed.roofOptimizerSettings = parsed.roofOptimizerSettings
+      ? {
+          slots: parsed.roofOptimizerSettings.slots ?? {},
+          updatedAt: new Date(parsed.roofOptimizerSettings.updatedAt),
+        }
+      : null;
     parsed.purchaseOrders = (parsed.purchaseOrders ?? []).map((o) => ({
       ...o,
       supplierId: o.supplierId ?? null,
@@ -2203,5 +2235,132 @@ export async function updateSupplier(
 export async function deleteSupplier(id: string): Promise<void> {
   const store = await load();
   store.suppliers = store.suppliers.filter((s) => s.id !== id);
+  store.supplierPrices = store.supplierPrices.filter((p) => p.supplierId !== id);
   await save(store);
+}
+
+export type SupplierPriceInput = Pick<
+  SupplierPrice,
+  "supplierId" | "materialId" | "price" | "note"
+>;
+
+export async function listSupplierPrices(): Promise<SupplierPrice[]> {
+  const store = await load();
+  return store.supplierPrices.map((p) => ({ ...p }));
+}
+
+export async function getSupplierPriceById(
+  id: string,
+): Promise<SupplierPrice | null> {
+  const store = await load();
+  const found = store.supplierPrices.find((p) => p.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createSupplierPrice(
+  input: SupplierPriceInput,
+): Promise<SupplierPrice> {
+  const store = await load();
+  const now = new Date();
+  const price: SupplierPrice = {
+    id: createId("sprice"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.supplierPrices.push(price);
+  await save(store);
+  return { ...price };
+}
+
+export async function updateSupplierPrice(
+  id: string,
+  input: Pick<SupplierPrice, "price" | "note">,
+): Promise<SupplierPrice> {
+  const store = await load();
+  const index = store.supplierPrices.findIndex((p) => p.id === id);
+  if (index < 0) throw new Error("Supplier price not found");
+  const next = { ...store.supplierPrices[index], ...input, updatedAt: new Date() };
+  store.supplierPrices[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteSupplierPrice(id: string): Promise<void> {
+  const store = await load();
+  store.supplierPrices = store.supplierPrices.filter((p) => p.id !== id);
+  await save(store);
+}
+
+export type RoofDraftWrite = Pick<
+  RoofDraft,
+  | "title"
+  | "projectId"
+  | "quoteId"
+  | "showInQuote"
+  | "showCostsInQuote"
+  | "input"
+  | "snapshot"
+>;
+
+export async function listRoofDrafts(): Promise<RoofDraft[]> {
+  const store = await load();
+  return store.roofDrafts
+    .map((d) => ({ ...d }))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export async function getRoofDraftById(id: string): Promise<RoofDraft | null> {
+  const store = await load();
+  const found = store.roofDrafts.find((d) => d.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createRoofDraft(input: RoofDraftWrite): Promise<RoofDraft> {
+  const store = await load();
+  const now = new Date();
+  const draft: RoofDraft = {
+    id: createId("roof"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.roofDrafts.push(draft);
+  await save(store);
+  return { ...draft };
+}
+
+export async function updateRoofDraft(
+  id: string,
+  input: Partial<RoofDraftWrite>,
+): Promise<RoofDraft> {
+  const store = await load();
+  const index = store.roofDrafts.findIndex((d) => d.id === id);
+  if (index < 0) throw new Error("Roof draft not found");
+  const next = { ...store.roofDrafts[index], ...input, updatedAt: new Date() };
+  store.roofDrafts[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteRoofDraft(id: string): Promise<void> {
+  const store = await load();
+  store.roofDrafts = store.roofDrafts.filter((d) => d.id !== id);
+  await save(store);
+}
+
+export async function getRoofOptimizerSettings(): Promise<RoofOptimizerSettings> {
+  const store = await load();
+  return store.roofOptimizerSettings
+    ? { ...store.roofOptimizerSettings }
+    : { slots: {}, updatedAt: new Date(0) };
+}
+
+export async function updateRoofOptimizerSettings(
+  slots: Record<string, string>,
+): Promise<RoofOptimizerSettings> {
+  const store = await load();
+  store.roofOptimizerSettings = { slots: { ...slots }, updatedAt: new Date() };
+  await save(store);
+  return { ...store.roofOptimizerSettings };
 }

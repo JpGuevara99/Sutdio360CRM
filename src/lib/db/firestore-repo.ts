@@ -24,6 +24,11 @@ import type {
   ProjectPayment,
   ProjectPaymentMethod,
   Supplier,
+  SupplierPrice,
+  RoofDraft,
+  RoofDraftInput,
+  RoofDraftSnapshot,
+  RoofOptimizerSettings,
   ProjectNote,
   ProjectStatus,
   PurchaseOrder,
@@ -2714,5 +2719,178 @@ export async function updateSupplier(
 }
 
 export async function deleteSupplier(id: string): Promise<void> {
-  await getAdminDb().collection("suppliers").doc(id).delete();
+  const db = getAdminDb();
+  const prices = await db
+    .collection("supplierPrices")
+    .where("supplierId", "==", id)
+    .get();
+  const batch = db.batch();
+  prices.docs.forEach((doc) => batch.delete(doc.ref));
+  batch.delete(db.collection("suppliers").doc(id));
+  await batch.commit();
+  invalidateQueryCache("collection:supplierPrices");
+}
+
+function mapSupplierPrice(id: string, data: DocumentData): SupplierPrice {
+  return {
+    id,
+    supplierId: String(data.supplierId ?? ""),
+    materialId: String(data.materialId ?? ""),
+    price: Number(data.price ?? 0),
+    note: String(data.note ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type SupplierPriceInput = Pick<
+  SupplierPrice,
+  "supplierId" | "materialId" | "price" | "note"
+>;
+
+export async function listSupplierPrices(): Promise<SupplierPrice[]> {
+  const docs = await readCollection("supplierPrices");
+  return docs.map((d) => mapSupplierPrice(d.id, d.data));
+}
+
+export async function getSupplierPriceById(
+  id: string,
+): Promise<SupplierPrice | null> {
+  const snap = await getAdminDb().collection("supplierPrices").doc(id).get();
+  if (!snap.exists) return null;
+  return mapSupplierPrice(snap.id, snap.data()!);
+}
+
+export async function createSupplierPrice(
+  input: SupplierPriceInput,
+): Promise<SupplierPrice> {
+  const id = createId("sprice");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("supplierPrices").doc(id).set(payload);
+  return mapSupplierPrice(id, payload);
+}
+
+export async function updateSupplierPrice(
+  id: string,
+  input: Pick<SupplierPrice, "price" | "note">,
+): Promise<SupplierPrice> {
+  const ref = getAdminDb().collection("supplierPrices").doc(id);
+  await ref.update({ ...input, updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapSupplierPrice(fresh.id, fresh.data()!);
+}
+
+export async function deleteSupplierPrice(id: string): Promise<void> {
+  await getAdminDb().collection("supplierPrices").doc(id).delete();
+}
+
+function parseJsonField<T>(value: unknown): T | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Firestore no admite arreglos dentro de arreglos (los puntos del dibujo), así
+ * que los datos y el resultado del borrador se guardan como texto JSON.
+ */
+function roofDraftPayload(input: Partial<RoofDraftWrite>) {
+  const { input: draftInput, snapshot, ...rest } = input;
+  return stripUndefined({
+    ...rest,
+    inputJson: draftInput === undefined ? undefined : JSON.stringify(draftInput),
+    snapshotJson:
+      snapshot === undefined ? undefined : snapshot ? JSON.stringify(snapshot) : null,
+  });
+}
+
+function mapRoofDraft(id: string, data: DocumentData): RoofDraft {
+  return {
+    id,
+    title: String(data.title ?? ""),
+    projectId: data.projectId ? String(data.projectId) : null,
+    quoteId: data.quoteId ? String(data.quoteId) : null,
+    showInQuote: Boolean(data.showInQuote),
+    showCostsInQuote: Boolean(data.showCostsInQuote),
+    input: parseJsonField<RoofDraftInput>(data.inputJson)!,
+    snapshot: parseJsonField<RoofDraftSnapshot>(data.snapshotJson),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type RoofDraftWrite = Pick<
+  RoofDraft,
+  | "title"
+  | "projectId"
+  | "quoteId"
+  | "showInQuote"
+  | "showCostsInQuote"
+  | "input"
+  | "snapshot"
+>;
+
+export async function listRoofDrafts(): Promise<RoofDraft[]> {
+  const docs = await readCollection("roofDrafts");
+  return docs
+    .map((d) => mapRoofDraft(d.id, d.data))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export async function getRoofDraftById(id: string): Promise<RoofDraft | null> {
+  const snap = await getAdminDb().collection("roofDrafts").doc(id).get();
+  if (!snap.exists) return null;
+  return mapRoofDraft(snap.id, snap.data()!);
+}
+
+export async function createRoofDraft(input: RoofDraftWrite): Promise<RoofDraft> {
+  const id = createId("roof");
+  const now = new Date();
+  const payload = { ...roofDraftPayload(input), createdAt: now, updatedAt: now };
+  await getAdminDb().collection("roofDrafts").doc(id).set(payload);
+  return mapRoofDraft(id, payload);
+}
+
+export async function updateRoofDraft(
+  id: string,
+  input: Partial<RoofDraftWrite>,
+): Promise<RoofDraft> {
+  const ref = getAdminDb().collection("roofDrafts").doc(id);
+  await ref.update({ ...roofDraftPayload(input), updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapRoofDraft(fresh.id, fresh.data()!);
+}
+
+export async function deleteRoofDraft(id: string): Promise<void> {
+  await getAdminDb().collection("roofDrafts").doc(id).delete();
+}
+
+export async function getRoofOptimizerSettings(): Promise<RoofOptimizerSettings> {
+  const snap = await getAdminDb().collection("meta").doc("roofOptimizer").get();
+  const data = snap.exists ? snap.data() : undefined;
+  const slots: Record<string, string> = {};
+  if (data?.slots && typeof data.slots === "object") {
+    for (const [key, value] of Object.entries(data.slots)) {
+      if (typeof value === "string" && value) slots[key] = value;
+    }
+  }
+  return {
+    slots,
+    updatedAt: data?.updatedAt ? toDate(data.updatedAt) : new Date(0),
+  };
+}
+
+export async function updateRoofOptimizerSettings(
+  slots: Record<string, string>,
+): Promise<RoofOptimizerSettings> {
+  const now = new Date();
+  await getAdminDb()
+    .collection("meta")
+    .doc("roofOptimizer")
+    .set({ slots, updatedAt: now });
+  return { slots, updatedAt: now };
 }

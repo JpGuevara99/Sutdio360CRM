@@ -243,6 +243,117 @@ export type Supplier = {
   updatedAt: Date;
 };
 
+/**
+ * Precio que un proveedor ofrece por un material de la lista de materiales.
+ * Es distinto del precio de costo de la lista (`Material.costPrice`).
+ */
+export type SupplierPrice = {
+  id: string;
+  supplierId: string;
+  materialId: string;
+  /** Precio por unidad de medida del material, en CLP */
+  price: number;
+  /** Nota libre (ej. "con IVA", "cotización 12/2026") */
+  note: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Datos que se ingresan en el Smart Optimizer (techo de policarbonato). */
+export type RoofDraftInput = {
+  /** "rect" = medidas; "grid" = forma dibujada en cuadrícula */
+  mode: "rect" | "grid";
+  /** Ancho total a lo largo del alero (m) */
+  width: number;
+  /** Caída horizontal por agua (m) */
+  run: number;
+  /** Pendiente (%) */
+  slopePercent: number;
+  /** Voladizo sobre el alero (m) */
+  overhang: number;
+  /** Número de aguas (1 o 2) */
+  waters: 1 | 2;
+  /** Calibre del alveolar en mm */
+  gauge: "6" | "8" | "10";
+  /** Traslape lateral (cm) */
+  sideOverlapCm: number;
+  boltsPerMeter: number;
+  boltLines: number;
+  /** Unidades de sellador por plancha */
+  sealantPerSheet: number;
+  /** Proveedor elegido para el detalle (null = el más barato) */
+  detailSupplierId: string | null;
+  /** Medida de cada cuadro de la cuadrícula (m) */
+  gridStep: number;
+  /** Hacia dónde cae el agua en el dibujo */
+  gridDirection: "down" | "up" | "right" | "left";
+  /** Esquinas del dibujo, en cuadros */
+  gridPoints: Array<[number, number]>;
+  gridClosed: boolean;
+};
+
+/** Esquema de planchas, en coordenadas de un lienzo de 420 × 260. */
+export type RoofDrawing = {
+  width: number;
+  height: number;
+  /** Planchas (rectángulos) */
+  sheets: Array<{ x: number; y: number; w: number; h: number }>;
+  /** Contorno del techo dibujado (solo modo cuadrícula) */
+  outline: Array<[number, number]> | null;
+  /** Marco de referencia punteado (solo modo medidas) */
+  frame: { x: number; y: number; w: number; h: number } | null;
+  /** Cota vertical a la izquierda */
+  dimension: { x: number; y1: number; y2: number; label: string } | null;
+  /** Textos sueltos */
+  labels: Array<{ x: number; y: number; text: string; anchor: "start" | "middle" | "end" }>;
+};
+
+/** Línea del resumen de compra de un borrador. */
+export type RoofPurchaseRow = {
+  /** Ranura del optimizador (ej. sheet:6:5.8) */
+  slot: string;
+  description: string;
+  materialId: string | null;
+  quantity: number;
+  supplierId: string | null;
+  supplierName: string;
+  unitPrice: number;
+  total: number;
+};
+
+/** Resultado del optimizador guardado junto al borrador. */
+export type RoofDraftSnapshot = {
+  /** Proveedor usado en el detalle */
+  supplierName: string;
+  headline: string;
+  facts: Array<{ label: string; value: string }>;
+  rows: RoofPurchaseRow[];
+  total: number;
+  drawing: RoofDrawing;
+};
+
+/** Borrador de medición de techo (Smart Optimizer). */
+export type RoofDraft = {
+  id: string;
+  title: string;
+  projectId: string | null;
+  quoteId: string | null;
+  /** Si es true, el esquema y el resumen de compra se muestran en la cotización */
+  showInQuote: boolean;
+  /** Si es true, el resumen de compra en la cotización incluye proveedores y costos */
+  showCostsInQuote: boolean;
+  input: RoofDraftInput;
+  snapshot: RoofDraftSnapshot | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Qué material de la lista corresponde a cada ranura del optimizador. */
+export type RoofOptimizerSettings = {
+  slots: Record<string, string>;
+  updatedAt: Date;
+};
+
 export type PipelineStage = {
   id: string;
   name: string;
@@ -305,7 +416,15 @@ export type AuditAction =
   | "PROJECT_EXPENSE_ATTACHMENT_DELETE"
   | "SUPPLIER_CREATE"
   | "SUPPLIER_UPDATE"
-  | "SUPPLIER_DELETE";
+  | "SUPPLIER_DELETE"
+  | "SUPPLIER_PRICE_CREATE"
+  | "SUPPLIER_PRICE_UPDATE"
+  | "SUPPLIER_PRICE_DELETE"
+  | "ROOF_DRAFT_CREATE"
+  | "ROOF_DRAFT_UPDATE"
+  | "ROOF_DRAFT_DELETE"
+  | "ROOF_DRAFT_LINK"
+  | "ROOF_DRAFT_QUOTE";
 
 export type AuditLog = {
   id: string;

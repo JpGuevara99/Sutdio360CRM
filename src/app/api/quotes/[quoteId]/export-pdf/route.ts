@@ -4,6 +4,7 @@ import { getSessionFromRequest } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { ensureProjectDriveFolder } from "@/lib/crm/drive-sync";
 import { buildQuotePdfBuffer } from "@/lib/crm/quote-pdf";
+import { loadQuoteRoofAnnexes } from "@/lib/crm/quote-roof-annexes";
 import { parseQuoteVariant } from "@/lib/crm/quote-priced-lines";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import { formatGoogleAuthError, isGoogleConfigured } from "@/lib/google/auth";
@@ -71,8 +72,12 @@ export async function POST(
     }
   }
 
-  const company = await db.getCompanySettings();
+  const [company, roofAnnexes] = await Promise.all([
+    db.getCompanySettings(),
+    loadQuoteRoofAnnexes(quote.id),
+  ]);
   const buffer = await buildQuotePdfBuffer({
+    roofAnnexes,
     quote,
     project,
     client: project.client,

@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 
 const bulkSchema = z.object({
   materialIds: z.array(z.string().min(1)).min(1),
+  /** Precio elegido (de un proveedor) por material; si falta, el de la lista */
+  unitCosts: z.record(z.string(), z.number().finite().min(0)).optional(),
 });
 
 export async function POST(
@@ -50,7 +52,7 @@ export async function POST(
       categoryId: material.categoryId,
       categoryName: category?.name ?? "Sin categoría",
       unit: material.unit,
-      unitCost: material.costPrice,
+      unitCost: parsed.data.unitCosts?.[material.id] ?? material.costPrice,
       quantity: 1,
     });
   }

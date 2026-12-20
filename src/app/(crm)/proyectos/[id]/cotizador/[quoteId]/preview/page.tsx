@@ -7,6 +7,7 @@ import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { parseQuoteVariant } from "@/lib/crm/quote-priced-lines";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
+import { loadQuoteRoofAnnexes } from "@/lib/crm/quote-roof-annexes";
 
 export default async function QuotePreviewPage({
   params,
@@ -22,10 +23,11 @@ export default async function QuotePreviewPage({
 
   await requirePageSession();
 
-  const [project, quote, company] = await Promise.all([
+  const [project, quote, company, roofAnnexes] = await Promise.all([
     db.getProjectById(id),
     db.getQuoteById(quoteId),
     db.getCompanySettings(),
+    loadQuoteRoofAnnexes(quoteId),
   ]);
 
   if (!project) notFound();
@@ -52,6 +54,7 @@ export default async function QuotePreviewPage({
           }}
           entryFrom={entryFrom}
           variant={variant}
+          roofAnnexes={roofAnnexes}
         />
       </PageBody>
     </>

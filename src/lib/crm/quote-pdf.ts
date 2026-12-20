@@ -6,6 +6,7 @@ import type {
   CompanySettings,
   Project,
   QuoteWithLines,
+  RoofDraftSnapshot,
 } from "@/lib/crm/types";
 import {
   MATERIAL_UNIT_LABELS,
@@ -32,6 +33,7 @@ import {
   formatCompanyFooter,
 } from "@/lib/crm/company";
 import { formatInTimeZone } from "date-fns-tz";
+import { drawRoofAnnex } from "@/lib/crm/roof-draft-pdf";
 
 export { groupQuoteLinesByCategory } from "@/lib/crm/quote-groups";
 
@@ -151,6 +153,8 @@ export async function buildQuotePdfBuffer(options: {
   client: Client;
   companySettings?: Pick<CompanySettings, "commercialAddress" | "phone"> | null;
   variant?: QuoteDocumentVariant;
+  /** Anexos del Smart Optimizer (esquema + resumen de compra) */
+  roofAnnexes?: Array<{ title: string; snapshot: RoofDraftSnapshot; showCosts: boolean }>;
 }): Promise<Buffer> {
   const {
     quote,
@@ -158,6 +162,7 @@ export async function buildQuotePdfBuffer(options: {
     client,
     companySettings = null,
     variant = "simple",
+    roofAnnexes = [],
   } = options;
   const detailed = variant === "detailed";
   const pdf = await PDFDocument.create();
@@ -878,6 +883,22 @@ export async function buildQuotePdfBuffer(options: {
 
   y -= bannerH + 14;
   drawFooter();
+
+  for (const annex of roofAnnexes) {
+    page = pdf.addPage([PAGE_W, PAGE_H]);
+    drawRoofAnnex({
+      page,
+      font,
+      fontBold,
+      left: MARGIN,
+      width: CONTENT_W,
+      top: PAGE_H - MARGIN,
+      title: annex.title,
+      snapshot: annex.snapshot,
+      showCosts: annex.showCosts,
+    });
+    drawFooter();
+  }
 
   const bytes = await pdf.save();
   return Buffer.from(bytes);

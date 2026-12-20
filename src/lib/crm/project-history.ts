@@ -18,6 +18,11 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   PURCHASE_ORDER_REGISTER: "Orden de compra registrada como gasto",
   PROJECT_EXPENSE_ATTACHMENT_ADD: "Comprobante adjuntado",
   PROJECT_EXPENSE_ATTACHMENT_DELETE: "Comprobante quitado",
+  ROOF_DRAFT_CREATE: "Medición de techo creada",
+  ROOF_DRAFT_UPDATE: "Medición de techo editada",
+  ROOF_DRAFT_DELETE: "Medición de techo eliminada",
+  ROOF_DRAFT_LINK: "Medición de techo vinculada",
+  ROOF_DRAFT_QUOTE: "Medición pasada a cotización",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

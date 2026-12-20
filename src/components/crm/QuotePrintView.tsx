@@ -23,6 +23,8 @@ import { groupQuoteLinesByCategory } from "@/lib/crm/quote-groups";
 import { formatCompanyFooter } from "@/lib/crm/company";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import { QuoteObservationsBanner } from "@/components/crm/QuoteObservationsBanner";
+import { QuoteRoofAnnexView } from "@/components/crm/QuoteRoofAnnexView";
+import type { QuoteRoofAnnex } from "@/lib/crm/quote-roof-annexes";
 import type {
   Client,
   CompanySettings,
@@ -62,6 +64,7 @@ export function QuotePrintView({
   companySettings = null,
   entryFrom = "proyecto",
   variant = "simple",
+  roofAnnexes = [],
 }: {
   quote: QuoteWithLines;
   project: Project;
@@ -72,6 +75,7 @@ export function QuotePrintView({
   > | null;
   entryFrom?: "cotizador" | "proyecto";
   variant?: QuoteDocumentVariant;
+  roofAnnexes?: QuoteRoofAnnex[];
 }) {
   const detailed = variant === "detailed";
   const [downloading, setDownloading] = useState(false);
@@ -426,6 +430,10 @@ export function QuotePrintView({
             installmentCount={quote.installmentCount ?? 0}
             installmentInterestFree={Boolean(quote.installmentInterestFree)}
           />
+
+          {roofAnnexes.map((annex) => (
+            <QuoteRoofAnnexView key={annex.id} annex={annex} />
+          ))}
 
           <footer className="mt-8 border-t border-neutral-300 pt-3 text-center text-[11px] leading-relaxed text-neutral-500">
             <p>{companyFooter}</p>

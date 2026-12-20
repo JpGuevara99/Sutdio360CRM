@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
+import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
@@ -456,6 +457,8 @@ export function ProjectDrawer({
               </section>
 
               <ProjectDrawerQuotes key={project.id} projectId={project.id} />
+
+              <ProjectRoofDraftsSection key={`roof-${project.id}`} projectId={project.id} compact />
 
               <section className="space-y-2">
                 <ProjectNotesPanel

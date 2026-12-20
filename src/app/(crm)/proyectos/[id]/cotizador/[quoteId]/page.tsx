@@ -6,6 +6,8 @@ import { formatEntityCode } from "@/lib/crm/project-codes";
 import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
+import { buildMaterialPriceOptions } from "@/lib/crm/supplier-prices";
+import { roofDraftTitle } from "@/lib/crm/roof-drafts";
 
 export default async function QuoteEditorPage({
   params,
@@ -20,12 +22,29 @@ export default async function QuoteEditorPage({
 
   await requirePageSession();
 
-  const [project, quote, materials, categories] = await Promise.all([
-    db.getProjectById(id),
-    db.getQuoteById(quoteId),
-    db.listMaterials(),
-    db.listMaterialCategories(),
-  ]);
+  const [project, quote, materials, categories, suppliers, supplierPrices, drafts] =
+    await Promise.all([
+      db.getProjectById(id),
+      db.getQuoteById(quoteId),
+      db.listMaterials(),
+      db.listMaterialCategories(),
+      db.listSuppliers(),
+      db.listSupplierPrices(),
+      db.listRoofDrafts(),
+    ]);
+  const priceOptions = Object.fromEntries(
+    buildMaterialPriceOptions(materials, supplierPrices, suppliers),
+  );
+  const roofDrafts = drafts
+    .filter((d) => d.quoteId === quoteId)
+    .map((d) => ({
+      id: d.id,
+      title: roofDraftTitle(d),
+      showInQuote: d.showInQuote,
+      showCostsInQuote: d.showCostsInQuote,
+      total: d.snapshot?.total ?? 0,
+      headline: d.snapshot?.headline ?? "",
+    }));
 
   if (!project) notFound();
   if (!quote || quote.projectId !== id) notFound();
@@ -45,6 +64,8 @@ export default async function QuoteEditorPage({
           materials={materials}
           categories={categories}
           entryFrom={entryFrom}
+          priceOptions={priceOptions}
+          roofDrafts={roofDrafts}
         />
       </PageBody>
     </>

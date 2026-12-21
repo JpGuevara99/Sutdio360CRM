@@ -215,6 +215,62 @@ body {
   background: var(--muted);
 }
 
+/* ------------------------------------------------------------------ */
+/* Celular (iPhone / Android)                                          */
+/* ------------------------------------------------------------------ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Márgenes seguros (notch, isla, barra de inicio) con viewport-fit=cover */
+.crm-content {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.mobile-tabbar {
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.mobile-sheet {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.crm-content > main,
+.crm-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/*
+ * iOS hace zoom al enfocar un campo con letra < 16px y no vuelve solo.
+ * En pantallas táctiles todos los campos usan 16px (fuera de @layer, así
+ * gana sobre text-sm / text-xs de Tailwind).
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="text-lg"]):not([class*="text-xl"]):not([class*="text-2xl"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Casillas más fáciles de tocar */
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 1.25rem;
+    min-height: 1.25rem;
+  }
+}
+
 /* Panel lateral que entra desde la izquierda (cierre de proyecto) */
 @keyframes crm-slide-in-left {
   from {
@@ -315,5 +371,41 @@ body {
 
   .quote-print-row td {
     vertical-align: middle !important;
+  }
+}
+
+/* Tarjetas que se arrastran con pulsación larga: sin menú ni selección de iOS */
+.no-touch-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Modales que en celular suben como hoja desde abajo */
+@media (max-width: 639px) {
+  .modal-sheet {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/*
+ * Red de seguridad para modales centrados: en pantallas bajas (celular con
+ * teclado abierto) nunca más altos que la pantalla; el contenido scrollea.
+ */
+.fixed.inset-0 > .relative.z-10:not([class*="max-h-"]):not(.modal-sheet) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+/* Smart Optimizer: cuadrícula ampliada en celular (cuadros de ~30 px para el dedo) */
+.roof-grid-overlay {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  .roof-grid-full {
+    width: 900px !important;
+    max-width: none;
   }
 }

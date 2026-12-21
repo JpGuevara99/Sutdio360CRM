@@ -29,6 +29,7 @@ import {
   type QuoteRoofDraftSummary,
 } from "@/components/crm/QuoteRoofDraftsPanel";
 import { QuoteImagesPanel } from "@/components/crm/QuoteImagesPanel";
+import { PlusIcon, TrashIcon } from "@/components/crm/LineIcons";
 import type { SerializedQuoteImage } from "@/lib/crm/quote-images";
 import type {
   Client,
@@ -612,7 +613,145 @@ export function QuoteBuilder({
     navigateTo(href);
   }
 
-  let itemIndex = 0;
+  const lineViews = quote.lines.map((line, index) => {
+    const sub = line.quantity * line.unitCost;
+    const labor = isLaborCategory(line.categoryName);
+    const qtyClass =
+      line.quantity > 0
+        ? "bg-success-soft text-success"
+        : "bg-danger-soft text-danger";
+    const unitField = labor ? (
+      <select
+        disabled={busyLineId === line.id}
+        value={line.unit}
+        onChange={(e) => {
+          const unit = e.target.value as MaterialUnit;
+          setDraftSavedAt(null);
+          setQuote((q) => ({
+            ...q,
+            lines: q.lines.map((l) =>
+              l.id === line.id ? { ...l, unit } : l,
+            ),
+          }));
+          void patchLine(line.id, { unit });
+        }}
+        className="rounded border border-border bg-surface px-1 py-1 text-sm outline-none focus:border-primary"
+      >
+        {MATERIAL_UNITS.map((unit) => (
+          <option key={unit} value={unit}>
+            {shortUnit(unit)}
+          </option>
+        ))}
+      </select>
+    ) : (
+      shortUnit(line.unit)
+    );
+    const qtyField = (widthCls: string) => (
+      <input
+        type="text"
+        inputMode="decimal"
+        disabled={busyLineId === line.id}
+        value={
+          qtyDrafts[line.id] ??
+          formatDecimalInput(line.quantity, 4)
+        }
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraftSavedAt(null);
+          setQtyDrafts((prev) => ({
+            ...prev,
+            [line.id]: raw,
+          }));
+          const parsed = parseDecimalNumber(raw, 4);
+          if (parsed === null) return;
+          setQuote((q) => ({
+            ...q,
+            lines: q.lines.map((l) =>
+              l.id === line.id
+                ? { ...l, quantity: parsed }
+                : l,
+            ),
+          }));
+        }}
+        onBlur={(e) => {
+          const parsed =
+            parseDecimalNumber(e.target.value, 4) ??
+            line.quantity;
+          const next = Math.max(0, parsed);
+          setQtyDrafts((prev) => {
+            const copy = { ...prev };
+            delete copy[line.id];
+            return copy;
+          });
+          setQuote((q) => ({
+            ...q,
+            lines: q.lines.map((l) =>
+              l.id === line.id
+                ? { ...l, quantity: next }
+                : l,
+            ),
+          }));
+          void patchLine(line.id, { quantity: next });
+        }}
+        className={`${widthCls} rounded-lg border border-border bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary ${qtyClass}`}
+      />
+    );
+    const costField = (widthCls: string) =>
+      labor ? (
+        <input
+          type="text"
+          inputMode="decimal"
+          disabled={busyLineId === line.id}
+          value={
+            costDrafts[line.id] ??
+            formatDecimalInput(line.unitCost, 2)
+          }
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraftSavedAt(null);
+            setCostDrafts((prev) => ({
+              ...prev,
+              [line.id]: raw,
+            }));
+            const parsed = parseDecimalNumber(raw, 2);
+            if (parsed === null) return;
+            setQuote((q) => ({
+              ...q,
+              lines: q.lines.map((l) =>
+                l.id === line.id
+                  ? { ...l, unitCost: parsed }
+                  : l,
+              ),
+            }));
+          }}
+          onBlur={(e) => {
+            const parsed =
+              parseDecimalNumber(e.target.value, 2) ??
+              line.unitCost;
+            const next = Math.max(0, parsed);
+            setCostDrafts((prev) => {
+              const copy = { ...prev };
+              delete copy[line.id];
+              return copy;
+            });
+            setQuote((q) => ({
+              ...q,
+              lines: q.lines.map((l) =>
+                l.id === line.id
+                  ? { ...l, unitCost: next }
+                  : l,
+              ),
+            }));
+            void patchLine(line.id, { unitCost: next });
+          }}
+          className={`${widthCls} rounded-lg border border-border bg-surface px-2 py-1.5 text-right text-sm text-foreground tabular-nums outline-none focus:border-primary`}
+        />
+      ) : (
+        formatClp(line.unitCost)
+      );
+    return { line, item: index + 1, sub, unitField, qtyField, costField };
+  });
+
   const previewBase = `/proyectos/${project.id}/cotizador/${quote.id}/preview`;
   const previewSimpleHref = `${previewBase}?variant=simple${
     entryFrom === "cotizador" ? "&from=cotizador" : "&from=proyecto"
@@ -629,7 +768,7 @@ export function QuoteBuilder({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 max-w-full">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
             Cotizador · {shortEntityCode(project.publicCode)}
             {quote.quoteCode ? (
@@ -703,19 +842,19 @@ export function QuoteBuilder({
             </select>
           </label>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <button
             type="button"
             disabled={savingDraft}
             onClick={() => void saveDraft()}
-            className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted disabled:opacity-60"
+            className="hidden rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted disabled:opacity-60 md:block"
           >
             {savingDraft ? "Guardando…" : "Guardar"}
           </button>
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+            className="hidden rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover md:block"
           >
             Añadir materiales
           </button>
@@ -736,7 +875,7 @@ export function QuoteBuilder({
           <button
             type="button"
             onClick={() => requestLeave(backHref)}
-            className="rounded-full border border-border px-4 py-2 text-sm text-muted hover:bg-hover"
+            className="col-span-2 rounded-full border border-border px-4 py-2 text-sm text-muted hover:bg-hover"
           >
             {backLabel}
           </button>
@@ -749,7 +888,77 @@ export function QuoteBuilder({
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+      {/* Celular: cada material es una tarjeta (la tabla no cabe) */}
+      <div className="space-y-3 md:hidden">
+        {lineViews.length === 0 ? (
+          <p className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
+            Aún no hay materiales. Usa “Añadir materiales”.
+          </p>
+        ) : (
+          lineViews.map(({ line, item, sub, unitField, qtyField, costField }) => (
+            <div
+              key={line.id}
+              className="rounded-xl border border-border bg-surface p-3"
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-muted px-1.5 text-xs text-muted">
+                  {item}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] uppercase tracking-wide text-muted">
+                    {line.categoryName}
+                  </p>
+                  <p className="text-sm font-medium leading-snug text-foreground">
+                    {line.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeletingId(line.id)}
+                  aria-label={`Quitar ${line.name}`}
+                  title="Quitar"
+                  className="-mr-1 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-danger active:bg-danger-soft"
+                >
+                  <TrashIcon />
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                <label className="block">
+                  <span className="mb-1 block text-xs text-muted">
+                    Cantidad
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {qtyField("w-full min-w-0")}
+                    <span className="shrink-0 text-xs text-muted">
+                      {unitField}
+                    </span>
+                  </span>
+                </label>
+                <div>
+                  <span className="mb-1 block text-xs text-muted">
+                    P/U costo
+                  </span>
+                  <div className="flex min-h-9 items-center justify-end tabular-nums text-muted-strong">
+                    {costField("w-full min-w-0")}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={`mt-2 flex items-center justify-between rounded-lg px-2 py-1.5 text-sm ${
+                  sub > 0 ? "bg-surface-muted" : "bg-danger-soft text-danger"
+                }`}
+              >
+                <span className="text-xs text-muted">Sub-total</span>
+                <span className="font-semibold tabular-nums">
+                  {formatClp(sub)}
+                </span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted">
             <tr>
@@ -764,7 +973,7 @@ export function QuoteBuilder({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {quote.lines.length === 0 ? (
+            {lineViews.length === 0 ? (
               <tr>
                 <td
                   colSpan={8}
@@ -774,176 +983,40 @@ export function QuoteBuilder({
                 </td>
               </tr>
             ) : (
-              quote.lines.map((line) => {
-                itemIndex += 1;
-                const sub = line.quantity * line.unitCost;
-                const labor = isLaborCategory(line.categoryName);
-                const qtyClass =
-                  line.quantity > 0
-                    ? "bg-success-soft text-success"
-                    : "bg-danger-soft text-danger";
-                return (
-                  <tr key={line.id} className="hover:bg-surface-muted/60">
-                    <td className="px-3 py-2 text-muted">{itemIndex}</td>
-                    <td className="px-3 py-2 text-muted-strong">
-                      {line.categoryName}
-                    </td>
-                    <td className="px-3 py-2 font-medium text-foreground">
-                      {line.name}
-                    </td>
-                    <td className="px-3 py-2 text-muted">
-                      {labor ? (
-                        <select
-                          disabled={busyLineId === line.id}
-                          value={line.unit}
-                          onChange={(e) => {
-                            const unit = e.target.value as MaterialUnit;
-                            setDraftSavedAt(null);
-                            setQuote((q) => ({
-                              ...q,
-                              lines: q.lines.map((l) =>
-                                l.id === line.id ? { ...l, unit } : l,
-                              ),
-                            }));
-                            void patchLine(line.id, { unit });
-                          }}
-                          className="rounded border border-border bg-surface px-1 py-1 text-sm outline-none focus:border-primary"
-                        >
-                          {MATERIAL_UNITS.map((unit) => (
-                            <option key={unit} value={unit}>
-                              {shortUnit(unit)}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        shortUnit(line.unit)
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        disabled={busyLineId === line.id}
-                        value={
-                          qtyDrafts[line.id] ??
-                          formatDecimalInput(line.quantity, 4)
-                        }
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setDraftSavedAt(null);
-                          setQtyDrafts((prev) => ({
-                            ...prev,
-                            [line.id]: raw,
-                          }));
-                          const parsed = parseDecimalNumber(raw, 4);
-                          if (parsed === null) return;
-                          setQuote((q) => ({
-                            ...q,
-                            lines: q.lines.map((l) =>
-                              l.id === line.id
-                                ? { ...l, quantity: parsed }
-                                : l,
-                            ),
-                          }));
-                        }}
-                        onBlur={(e) => {
-                          const parsed =
-                            parseDecimalNumber(e.target.value, 4) ??
-                            line.quantity;
-                          const next = Math.max(0, parsed);
-                          setQtyDrafts((prev) => {
-                            const copy = { ...prev };
-                            delete copy[line.id];
-                            return copy;
-                          });
-                          setQuote((q) => ({
-                            ...q,
-                            lines: q.lines.map((l) =>
-                              l.id === line.id
-                                ? { ...l, quantity: next }
-                                : l,
-                            ),
-                          }));
-                          void patchLine(line.id, { quantity: next });
-                        }}
-                        className={`w-24 rounded-lg border border-border bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary ${qtyClass}`}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {labor ? (
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          disabled={busyLineId === line.id}
-                          value={
-                            costDrafts[line.id] ??
-                            formatDecimalInput(line.unitCost, 2)
-                          }
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            setDraftSavedAt(null);
-                            setCostDrafts((prev) => ({
-                              ...prev,
-                              [line.id]: raw,
-                            }));
-                            const parsed = parseDecimalNumber(raw, 2);
-                            if (parsed === null) return;
-                            setQuote((q) => ({
-                              ...q,
-                              lines: q.lines.map((l) =>
-                                l.id === line.id
-                                  ? { ...l, unitCost: parsed }
-                                  : l,
-                              ),
-                            }));
-                          }}
-                          onBlur={(e) => {
-                            const parsed =
-                              parseDecimalNumber(e.target.value, 2) ??
-                              line.unitCost;
-                            const next = Math.max(0, parsed);
-                            setCostDrafts((prev) => {
-                              const copy = { ...prev };
-                              delete copy[line.id];
-                              return copy;
-                            });
-                            setQuote((q) => ({
-                              ...q,
-                              lines: q.lines.map((l) =>
-                                l.id === line.id
-                                  ? { ...l, unitCost: next }
-                                  : l,
-                              ),
-                            }));
-                            void patchLine(line.id, { unitCost: next });
-                          }}
-                          className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-right text-sm text-foreground tabular-nums outline-none focus:border-primary"
-                        />
-                      ) : (
-                        formatClp(line.unitCost)
-                      )}
-                    </td>
-                    <td
-                      className={`px-3 py-2 text-right tabular-nums font-medium ${
-                        sub > 0
-                          ? "text-foreground"
-                          : "bg-danger-soft text-danger"
-                      }`}
+              lineViews.map(({ line, item, sub, unitField, qtyField, costField }) => (
+                <tr key={line.id} className="hover:bg-surface-muted/60">
+                  <td className="px-3 py-2 text-muted">{item}</td>
+                  <td className="px-3 py-2 text-muted-strong">
+                    {line.categoryName}
+                  </td>
+                  <td className="px-3 py-2 font-medium text-foreground">
+                    {line.name}
+                  </td>
+                  <td className="px-3 py-2 text-muted">{unitField}</td>
+                  <td className="px-3 py-2">{qtyField("w-24")}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {costField("w-28")}
+                  </td>
+                  <td
+                    className={`px-3 py-2 text-right tabular-nums font-medium ${
+                      sub > 0
+                        ? "text-foreground"
+                        : "bg-danger-soft text-danger"
+                    }`}
+                  >
+                    {formatClp(sub)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeletingId(line.id)}
+                      className="text-xs text-danger hover:underline"
                     >
-                      {formatClp(sub)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => setDeletingId(line.id)}
-                        className="text-xs text-danger hover:underline"
-                      >
-                        Quitar
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
+                      Quitar
+                    </button>
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>
@@ -1226,6 +1299,36 @@ export function QuoteBuilder({
             </div>
           </fieldset>
         </div>
+      </div>
+
+      {/* Celular: acciones principales y total siempre a mano */}
+      <div className="sticky -bottom-4 z-20 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] leading-tight text-muted">
+            {includeIva ? "Total + IVA" : "Total neto"}
+            {dirty ? <span className="text-warning"> · sin guardar</span> : null}
+          </p>
+          <p className="truncate text-base font-semibold tabular-nums text-foreground">
+            {formatClp(includeIva ? summary.totalConIva : summary.totalNeto)}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={savingDraft}
+          onClick={() => void saveDraft()}
+          className="shrink-0 rounded-full border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-60"
+        >
+          {savingDraft ? "Guardando…" : "Guardar"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          aria-label="Añadir materiales"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white"
+        >
+          <PlusIcon size={16} />
+          Material
+        </button>
       </div>
 
       {pickerOpen ? (

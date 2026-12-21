@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
@@ -13,6 +13,23 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Studio360 CRM",
   description: "CRM Studio360 Enterprise — leads, visitas y proyectos",
+  // Agregar a la pantalla de inicio del iPhone abre el CRM como app (sin barra de Safari).
+  appleWebApp: {
+    capable: true,
+    title: "Studio360",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Usa toda la pantalla (notch / barra inferior); los márgenes seguros van en CSS.
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f7fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#13121b" },
+  ],
 };
 
 const themeBootScript = `

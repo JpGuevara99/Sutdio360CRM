@@ -34,7 +34,7 @@ type QuoteOption = { id: string; label: string };
 const inputCls =
   "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm tabular-nums text-foreground outline-none focus:border-primary";
 const labelCls = "mb-1 mt-3 block text-xs font-medium text-muted-strong";
-const cardCls = "rounded-xl border border-border bg-surface p-5";
+const cardCls = "rounded-xl border border-border bg-surface p-4 sm:p-5";
 const btnPrimary =
   "rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60";
 const btnSecondary =
@@ -369,7 +369,7 @@ export function RoofOptimizerEditor({
         ref={gridRef}
         viewBox="0 0 600 400"
         onClick={onGridClick}
-        className="block h-auto w-full cursor-crosshair touch-manipulation rounded-lg border border-border bg-background"
+        className={`block h-auto w-full cursor-crosshair touch-manipulation rounded-lg border border-border bg-background ${gridFull ? "roof-grid-full" : ""}`}
         style={gridFull ? { width: "min(100%, calc((100vh - 190px) * 1.5))", margin: "0 auto" } : undefined}
         role="img"
         aria-label="Cuadrícula para dibujar el techo"
@@ -784,7 +784,7 @@ export function RoofOptimizerEditor({
 
         <div className="min-w-0 space-y-6">
           {input.mode === "grid" ? (
-            <section className={gridFull ? "fixed inset-0 z-50 overflow-auto bg-surface p-4" : ""}>
+            <section className={gridFull ? "roof-grid-overlay fixed inset-x-0 top-0 h-dvh z-[95] overflow-auto bg-surface p-4" : ""}>
               <div className={cardCls}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -834,8 +834,13 @@ export function RoofOptimizerEditor({
                   el primer punto o usa &quot;Cerrar forma&quot;. Cada lado muestra su medida. Si cambias la medida
                   del cuadro se borra el dibujo.
                 </p>
-                {gridSvg}
-                <div className="mt-3 flex flex-wrap gap-2">
+                {/* En celular, "Ampliar dibujo" agranda la cuadrícula y se desplaza con el dedo */}
+                <div className="overflow-x-auto">{gridSvg}</div>
+                <div
+                  className={`mt-3 flex flex-wrap gap-2 ${
+                    gridFull ? "sticky -bottom-4 z-10 -mx-4 border-t border-border bg-surface px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0" : ""
+                  }`}
+                >
                   <button
                     type="button"
                     className={btnSecondary}
@@ -873,7 +878,7 @@ export function RoofOptimizerEditor({
           ) : null}
 
           {/* 03 Resultados */}
-          <section>
+          <section id="roof-results" className="scroll-mt-4">
             <SectionHeading
               n="03"
               kicker="Optimización y resumen"
@@ -887,7 +892,61 @@ export function RoofOptimizerEditor({
                 {/* Costo por proveedor */}
                 <div className={cardCls}>
                   <h3 className="mb-3 text-sm font-semibold text-foreground">Costo por proveedor</h3>
-                  <div className="overflow-x-auto rounded-lg border border-border">
+                  {/* Celular: una tarjeta por proveedor, la más conveniente primero */}
+                  <ul className="space-y-2 md:hidden">
+                    {calc.plans.map((p) =>
+                      !isOkPlan(p) ? (
+                        <li key={p.source.name} className="rounded-lg border border-border p-3">
+                          <p className="text-sm font-medium text-foreground">{p.source.name}</p>
+                          <p className="mt-0.5 text-xs text-muted">{p.err}</p>
+                        </li>
+                      ) : (
+                        <li
+                          key={p.source.name}
+                          className={`rounded-lg border p-3 tabular-nums ${
+                            p === calc.ranked[0] ? "border-primary/40 bg-primary-soft/60" : "border-border"
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-3">
+                            <p className="min-w-0 truncate text-sm font-medium text-foreground">
+                              {p.source.name}
+                              {p === calc.ranked[0] && calc.ranked.length > 1 ? (
+                                <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold text-white">
+                                  Conviene
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="shrink-0 text-base font-semibold text-foreground">{money(p.total)}</p>
+                          </div>
+                          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
+                            <div className="col-span-2 flex justify-between gap-2">
+                              <dt className="text-muted">
+                                Planchas ({p.b.sheets} × {p.b.label})
+                              </dt>
+                              <dd className="text-muted-strong">{money(p.b.cost)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-muted">Perfiles H</dt>
+                              <dd className="text-muted-strong">{money(p.H.cost)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-muted">Perfiles U</dt>
+                              <dd className="text-muted-strong">{money(p.uCost)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-muted">Pernos</dt>
+                              <dd className="text-muted-strong">{money(p.bCost)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-muted">Sellador</dt>
+                              <dd className="text-muted-strong">{money(p.sCost)}</dd>
+                            </div>
+                          </dl>
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                  <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
                     <table className="min-w-[560px] w-full text-sm">
                       <thead className="bg-surface-muted">
                         <tr>
@@ -1141,6 +1200,28 @@ export function RoofOptimizerEditor({
             )}
           </section>
         </div>
+      </div>
+
+      {/* Celular: costo y guardar siempre visibles mientras se mide */}
+      <div className="sticky -bottom-4 z-20 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+        <button
+          type="button"
+          onClick={() =>
+            document.getElementById("roof-results")?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+          className="min-w-0 flex-1 text-left"
+        >
+          <span className="block text-[11px] leading-tight text-muted">
+            {!calc.ok ? "Revisa las medidas" : calc.purchaseTotal > 0 ? "Costo materiales · ver detalle" : "Faltan precios · ver detalle"}
+            {dirty ? <span className="text-warning"> · sin guardar</span> : null}
+          </span>
+          <span className="block truncate text-base font-semibold tabular-nums text-foreground">
+            {calc.ok && calc.purchaseTotal > 0 ? money(calc.purchaseTotal) : "—"}
+          </span>
+        </button>
+        <button type="button" disabled={saving} onClick={() => void save()} className={`${btnPrimary} shrink-0 py-2.5`}>
+          {saving ? "Guardando…" : "Guardar"}
+        </button>
       </div>
 
       {leaveHref ? (

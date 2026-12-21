@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MaterialQuickEditorModal } from "@/components/crm/MaterialQuickEditorModal";
+import { PencilIcon } from "@/components/crm/LineIcons";
 import type { Material, MaterialCategory } from "@/lib/crm/types";
 import type { MaterialPriceOption } from "@/lib/crm/supplier-prices";
 import { MATERIAL_UNIT_LABELS, formatClp } from "@/lib/crm/labels";
@@ -99,15 +100,15 @@ export function MaterialPickerModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
         <button
           type="button"
           className="absolute inset-0 bg-black/35"
           aria-label="Cerrar"
           onClick={onClose}
         />
-        <div className="relative z-10 flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-border bg-surface shadow-xl">
-          <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="modal-sheet relative z-10 flex h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:h-auto sm:max-h-[85vh] sm:rounded-xl">
+          <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
             <div>
               <h3 className="text-base font-semibold text-foreground">
                 Añadir materiales
@@ -119,23 +120,24 @@ export function MaterialPickerModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full px-2 text-lg text-muted hover:bg-hover"
+              aria-label="Cerrar"
+              className="-mr-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-lg text-muted hover:bg-hover"
             >
               ×
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3">
+          <div className="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar material…"
-              className="min-w-[180px] flex-1 rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
+              className="min-w-0 basis-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary sm:min-w-[180px] sm:flex-1 sm:basis-auto"
             />
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
+              className="min-w-0 flex-1 rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary sm:flex-none"
             >
               <option value="all">Todas las categorías</option>
               {categories.map((c) => (
@@ -164,7 +166,7 @@ export function MaterialPickerModal({
                   const checked = selected.has(m.id);
                   return (
                     <li key={m.id}>
-                      <div className="flex items-start gap-2 px-3 py-2.5 hover:bg-surface-muted">
+                      <div className="flex flex-wrap items-start gap-2 px-3 py-2.5 hover:bg-surface-muted sm:flex-nowrap">
                         <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                           <input
                             type="checkbox"
@@ -197,7 +199,7 @@ export function MaterialPickerModal({
                             }
                             aria-label={`Precio para ${m.name}`}
                             title="Precio a usar en la cotización"
-                            className="max-w-[210px] shrink-0 rounded-lg border border-border bg-surface px-2 py-1 text-xs outline-none focus:border-primary"
+                            className="order-last ml-8 w-[calc(100%-2rem)] rounded-lg border border-border bg-surface px-2 py-1 text-xs outline-none focus:border-primary sm:order-none sm:ml-0 sm:w-auto sm:max-w-[210px] sm:shrink-0"
                           >
                             {priceOptions?.[m.id]?.map((o) => (
                               <option key={o.key} value={o.key}>
@@ -211,9 +213,9 @@ export function MaterialPickerModal({
                           title="Editar material"
                           aria-label={`Editar ${m.name}`}
                           onClick={() => setEditorMaterial(m)}
-                          className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-strong hover:border-primary hover:bg-primary-soft/30 hover:text-foreground"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-strong hover:border-primary hover:bg-primary-soft/30 hover:text-foreground"
                         >
-                          Editar
+                          <PencilIcon size={14} />
                         </button>
                       </div>
                     </li>
@@ -227,7 +229,7 @@ export function MaterialPickerModal({
             <p className="px-5 text-xs text-danger">{error}</p>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-5 sm:py-4">
             <p className="text-xs text-muted">
               {selected.size} seleccionado{selected.size === 1 ? "" : "s"}
             </p>

@@ -17,7 +17,7 @@ export function PageBody({
     <main
       className={`${
         fill ? "crm-board flex min-h-0 flex-col gap-4" : ""
-      } p-6 ${className}`.trim()}
+      } p-4 md:p-6 ${className}`.trim()}
     >
       {children}
     </main>

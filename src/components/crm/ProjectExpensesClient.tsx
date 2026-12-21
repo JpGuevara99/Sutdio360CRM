@@ -25,7 +25,12 @@ import {
   ListSearchInput,
   usePagination,
 } from "@/components/crm/ListPagination";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type {
   ExpenseDashboard,
   ExpenseGranularity,
@@ -387,7 +392,7 @@ export function ProjectExpensesClient({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Código o cliente…"
+              placeholder="Proyecto, cliente o código…"
               className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
             />
           </label>
@@ -521,10 +526,13 @@ export function ProjectExpensesClient({
                       className="border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
                     >
                       <td
-                        className="cursor-pointer px-4 py-2.5 font-medium text-primary"
+                        className="cursor-pointer px-4 py-2.5 font-medium text-foreground"
                         onClick={() => setSelectedId(row.projectId)}
                       >
-                        {formatEntityCode(row.publicCode)}
+                        <span className="flex items-center gap-2">
+                          <span>{projectDisplayName(row)}</span>
+                          <EntityCode code={row.publicCode} />
+                        </span>
                       </td>
                       <td
                         className="cursor-pointer px-4 py-2.5 text-foreground"
@@ -641,8 +649,11 @@ export function ProjectExpensesClient({
                       className="cursor-pointer border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
                       onClick={() => setSelectedId(row.projectId)}
                     >
-                      <td className="px-4 py-2.5 font-medium text-primary">
-                        {formatEntityCode(row.publicCode)}
+                      <td className="px-4 py-2.5 font-medium text-foreground">
+                        <span className="flex items-center gap-2">
+                          <span>{projectDisplayName(row)}</span>
+                          <EntityCode code={row.publicCode} />
+                        </span>
                       </td>
                       <td className="px-4 py-2.5 text-foreground">
                         {row.clientName}
@@ -760,8 +771,8 @@ export function ProjectExpensesClient({
                         <optgroup label="Proyectos concretados">
                           {data.rows.map((row) => (
                             <option key={row.projectId} value={row.projectId}>
-                              {formatEntityCode(row.publicCode)} ·{" "}
-                              {row.clientName}
+                              {projectDisplayName(row)} · {row.clientName} (
+                              {shortEntityCode(row.publicCode)})
                             </option>
                           ))}
                         </optgroup>
@@ -770,8 +781,8 @@ export function ProjectExpensesClient({
                         <optgroup label="En ejecución con presupuesto aprobado">
                           {data.executionRows.map((row) => (
                             <option key={row.projectId} value={row.projectId}>
-                              {formatEntityCode(row.publicCode)} ·{" "}
-                              {row.clientName}
+                              {projectDisplayName(row)} · {row.clientName} (
+                              {shortEntityCode(row.publicCode)})
                             </option>
                           ))}
                         </optgroup>
@@ -933,7 +944,7 @@ function filterExpenseRows<
   const q = query.trim().toLowerCase().replace(/^#/, "");
   if (!q) return rows;
   return rows.filter((row) =>
-    `${row.publicCode} ${formatEntityCode(row.publicCode)} ${row.clientName} ${row.title ?? ""}`
+    `${entityCodeSearchText(row.publicCode)} ${row.clientName} ${row.title ?? ""}`
       .toLowerCase()
       .includes(q),
   );
@@ -1030,8 +1041,9 @@ function ExpenseHistoryPanel({
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
               Pagos y gastos
             </p>
-            <h2 className="truncate text-lg font-semibold text-foreground">
-              {formatEntityCode(row.publicCode)}
+            <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+              <span className="truncate">{projectDisplayName(row)}</span>
+              <EntityCode code={row.publicCode} />
             </h2>
             <p className="truncate text-sm text-muted">{row.clientName}</p>
           </div>
@@ -1137,7 +1149,7 @@ function ExpenseHistoryPanel({
             <ProjectPurchaseOrdersSection
               key={row.projectId}
               projectId={row.projectId}
-              projectLabel={`${formatEntityCode(row.publicCode)} · ${row.clientName}`}
+              projectLabel={`${projectDisplayName(row)} · ${row.clientName}`}
               compact
               openNewSignal={purchaseOrderSignal}
               onOpenNewHandled={onPurchaseOrderSignalHandled}

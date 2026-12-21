@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { EntityCode } from "@/components/crm/EntityCode";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import { useMemo, useState } from "react";
 
 export type TrashItem = {
@@ -234,8 +236,9 @@ function TrashGroup({
             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
           >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">
-                {item.code} · {item.title}
+              <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+                <span className="truncate">{item.title}</span>
+                <EntityCode code={item.code} />
               </p>
               {item.subtitle ? (
                 <p className="truncate text-xs text-muted">{item.subtitle}</p>
@@ -244,7 +247,9 @@ function TrashGroup({
                 <p className="mt-0.5 truncate text-xs text-muted">
                   {item.children.length}{" "}
                   {item.children.length === 1 ? "proyecto" : "proyectos"}:{" "}
-                  {item.children.map((child) => child.code).join(", ")}
+                  {item.children
+                    .map((child) => `${child.title} (${shortEntityCode(child.code)})`)
+                    .join(", ")}
                 </p>
               ) : null}
             </div>
@@ -307,7 +312,7 @@ function PurgeConfirmModal({
     ? "Restaurar todos los elementos"
     : pending.type === "purge-all"
       ? "Eliminar permanentemente todo"
-      : `Eliminar permanentemente ${pending.item.code}`;
+      : `Eliminar permanentemente ${pending.item.title} (${shortEntityCode(pending.item.code)})`;
 
   const body = isRestore
     ? "Los clientes y proyectos volverán a sus áreas, junto con sus carpetas de Drive."

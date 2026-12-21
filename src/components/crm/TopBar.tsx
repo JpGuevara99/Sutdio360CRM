@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { EntityCode } from "@/components/crm/EntityCode";
 import {
   NAV_HISTORY_EVENT,
   confirmNavigation,
@@ -21,16 +22,19 @@ export type TopBarCrumb = {
 
 export function TopBar({
   title,
+  code,
   backHref,
   crumbs,
 }: {
   title: string;
+  /** Código del proyecto o cliente, como etiqueta chica junto al título (P12). */
+  code?: string;
   /**
    * Destino de "Volver" cuando no hay página anterior en esta pestaña (enlace
    * abierto directo, recarga). Sin él, el botón solo aparece si hay historial.
    */
   backHref?: string;
-  /** Migas hacia arriba en la jerarquía: Clientes › C-0012 › P-0034. */
+  /** Migas hacia arriba en la jerarquía: Clientes › Constructora Pérez › Techo terraza. */
   crumbs?: TopBarCrumb[];
 }) {
   const { user, logout, configured } = useAuth();
@@ -62,7 +66,7 @@ export function TopBar({
           {crumbs?.map((crumb) => (
             <span
               key={crumb.href}
-              className="flex shrink-0 items-center text-sm text-muted"
+              className="flex min-w-0 shrink items-center text-sm text-muted"
             >
               <Link
                 href={crumb.href}
@@ -77,18 +81,19 @@ export function TopBar({
                     return;
                   if (!confirmNavigation(crumb.href)) event.preventDefault();
                 }}
-                className="rounded px-1 py-0.5 hover:bg-hover hover:text-foreground"
+                className="max-w-[14rem] truncate rounded px-1 py-0.5 hover:bg-hover hover:text-foreground"
               >
                 {crumb.label}
               </Link>
-              <span aria-hidden className="px-1 text-muted">
+              <span aria-hidden className="shrink-0 px-1 text-muted">
                 ›
               </span>
             </span>
           ))}
-          <h1 className="truncate text-xl font-semibold text-foreground">
+          <h1 className="min-w-0 truncate text-xl font-semibold text-foreground">
             {title}
           </h1>
+          {code ? <EntityCode code={code} className="ml-2" /> : null}
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-3">

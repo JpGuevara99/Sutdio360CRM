@@ -4,7 +4,7 @@ import {
   FollowUpControls,
   type FollowUpState,
 } from "@/components/crm/FollowUpControls";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import type { FollowUpSettings, ProjectStatus } from "@/lib/crm/types";
 
 function toIso(value: Date | string | null): string | null {
@@ -44,7 +44,7 @@ export function ProjectFollowUpPanel({
       <h3 className="mb-1 text-sm font-medium text-foreground">Seguimientos</h3>
       <p className="mb-4 text-xs text-muted">
         {settings.count} seguimiento{settings.count === 1 ? "" : "s"} en{" "}
-        {formatEntityCode(publicCode)} · espera de{" "}
+        {shortEntityCode(publicCode)} · espera de{" "}
         {settings.intervalDays.map((d) => `${d}d`).join(" / ")}. Cada uno crea
         una tarea en Google Tasks con el WhatsApp del cliente. Se detienen en
         Aprobado o Rechazado.

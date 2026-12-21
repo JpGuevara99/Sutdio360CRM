@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatClp, parseDecimalNumber } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import {
   QUOTE_COMMERCIAL_STATUS_LABELS,
@@ -181,8 +181,9 @@ export function ProjectClosePanel({
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
             Cierre de proyecto
           </p>
-          <h2 className="truncate text-lg font-semibold text-foreground">
-            {formatEntityCode(publicCode)} · {clientName}
+          <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+            <span className="truncate">{clientName}</span>
+            <EntityCode code={publicCode} />
           </h2>
           <p className="mt-0.5 text-xs text-muted">
             Confirma la conclusión, el monto y la fecha de finalización.

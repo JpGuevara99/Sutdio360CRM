@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { ClientMergePreviewModal } from "@/components/crm/ClientMergePreviewModal";
 import { clientFullName } from "@/lib/crm/labels";
 import type { ClientMergePreview } from "@/lib/crm/merge-clients-types";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type { ClientWithProjects } from "@/lib/crm/types";
 
 type Step = "first" | "second";
@@ -41,8 +45,7 @@ export function ClientMergeWizard({
       if (excludeId && client.id === excludeId) return false;
       if (!q) return true;
       const hay = [
-        client.leadCode,
-        formatEntityCode(client.leadCode),
+        entityCodeSearchText(client.leadCode),
         clientFullName(client),
         client.phone ?? "",
         client.email ?? "",
@@ -154,8 +157,8 @@ export function ClientMergeWizard({
                 <p className="text-sm text-muted-strong">
                   Primero:{" "}
                   <span className="font-medium text-foreground">
-                    {formatEntityCode(firstClient.leadCode)} ·{" "}
-                    {clientFullName(firstClient)}
+                    {clientFullName(firstClient)} (
+                    {shortEntityCode(firstClient.leadCode)})
                   </span>
                 </p>
                 <button
@@ -267,11 +270,9 @@ function ClientCardGrid({
                 : "border-border bg-surface hover:border-primary hover:bg-primary-soft/30"
             }`}
           >
-            <p className="text-xs font-medium uppercase tracking-wide text-primary">
-              {formatEntityCode(client.leadCode)}
-            </p>
-            <p className="mt-1 text-sm font-semibold text-foreground">
-              {clientFullName(client)}
+            <p className="flex items-start justify-between gap-2 text-sm font-semibold text-foreground">
+              <span>{clientFullName(client)}</span>
+              <EntityCode code={client.leadCode} />
             </p>
             <p className="mt-1 text-xs text-muted-strong">
               {client.phone ?? "Sin teléfono"}

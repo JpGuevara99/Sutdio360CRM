@@ -82,7 +82,7 @@ export function NewClientButton() {
                 Nuevo cliente
               </h3>
               <p className="text-xs text-muted">
-                Se le asigna un código C-xx y su carpeta en Drive
+                Se le asigna un código (C01, C02…) y su carpeta en Drive
               </p>
             </div>
             <form onSubmit={onSubmit} className="space-y-4 px-5 py-4">

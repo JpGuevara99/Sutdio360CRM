@@ -1,34 +1,51 @@
 import type { TopBarCrumb } from "@/components/crm/TopBar";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  formatEntityCode,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
 
 type CrumbClient = Parameters<typeof clientFullName>[0] & {
   id: string;
-  leadCode: Parameters<typeof formatEntityCode>[0];
+  leadCode: string;
+  address?: string | null;
+};
+
+type CrumbProject = {
+  id: string;
+  publicCode: string;
+  title?: string | null;
 };
 
 /**
- * Migas de un proyecto y sus subpáginas: Clientes › C-0012 › P-0034.
+ * Migas de un proyecto y sus subpáginas, con nombres reales:
+ * Clientes › Constructora Pérez › Techo terraza.
+ * El código (C08 / P12) queda en el texto al pasar el mouse.
  * Sin `project`, termina en el cliente (para la ficha del proyecto, cuyo
- * título ya es el código P-xxxx).
+ * título ya es el nombre del proyecto).
  */
 export function projectCrumbs(
   client: CrumbClient,
-  project?: { id: string; publicCode: Parameters<typeof formatEntityCode>[0] },
+  project?: CrumbProject,
 ): TopBarCrumb[] {
+  const clientName = clientFullName(client) || shortEntityCode(client.leadCode);
   const crumbs: TopBarCrumb[] = [
     { label: "Clientes", href: "/clientes" },
     {
-      label: formatEntityCode(client.leadCode),
+      label: clientName,
       href: `/clientes/${client.id}`,
-      title: `Ficha del cliente · ${clientFullName(client)}`,
+      title: `Ficha del cliente · ${formatEntityCode(client.leadCode)}`,
     },
   ];
   if (project) {
     crumbs.push({
-      label: formatEntityCode(project.publicCode),
+      label: projectDisplayName({
+        title: project.title,
+        address: client.address,
+      }),
       href: `/proyectos/${project.id}`,
-      title: "Ficha del proyecto",
+      title: `Ficha del proyecto · ${formatEntityCode(project.publicCode)}`,
     });
   }
   return crumbs;

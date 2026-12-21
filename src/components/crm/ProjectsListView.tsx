@@ -9,7 +9,8 @@ import {
   usePagination,
 } from "@/components/crm/ListPagination";
 import { PROJECT_STATUS_LABELS, formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectDisplayName } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type { ProjectStatus } from "@/lib/crm/types";
 import type { BoardProject } from "@/components/crm/ProjectsPipeline";
 
@@ -184,17 +185,15 @@ export function ProjectsListView({
               {pagination.pageItems.map((project) => (
                 <tr key={project.id} className="group hover:bg-surface-muted">
                   <td className="border-b border-border px-5 py-3 align-middle">
-                    <p className="font-medium text-foreground">
-                      {project.title?.trim() ||
-                        project.address ||
-                        "Proyecto sin nombre"}
+                    <p className="flex items-center gap-2 font-medium text-foreground">
+                      <span>{projectDisplayName(project)}</span>
+                      <EntityCode code={project.publicCode} />
                     </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {formatEntityCode(project.publicCode)}
-                      {project.title?.trim() && project.address
-                        ? ` · ${project.address}`
-                        : ""}
-                    </p>
+                    {project.title?.trim() && project.address ? (
+                      <p className="mt-0.5 text-xs text-muted">
+                        {project.address}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="border-b border-border px-3 py-3 align-middle text-muted-strong">
                     {project.clientName}
@@ -226,7 +225,7 @@ export function ProjectsListView({
                         type="button"
                         onClick={() => onEdit(project.id)}
                         title="Editar en el panel lateral"
-                        aria-label={`Editar ${formatEntityCode(project.publicCode)}`}
+                        aria-label={`Editar ${projectDisplayName(project)}`}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary-text"
                       >
                         <PencilIcon />

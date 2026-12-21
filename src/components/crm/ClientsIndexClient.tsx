@@ -42,7 +42,7 @@ export function ClientsIndexClient({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <label className="relative min-w-0 max-w-sm flex-1">
+        <label className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-auto">
           <span className="sr-only">Buscar clientes</span>
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input

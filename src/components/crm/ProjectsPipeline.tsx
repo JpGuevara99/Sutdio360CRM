@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useDroppable,
@@ -173,7 +174,10 @@ export function ProjectsPipeline({
   }
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // En celular: mantener presionada la tarjeta para arrastrar; deslizar
+    // sin esperar sigue desplazando el tablero.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
 
   const filteredProjects = useMemo(() => {
@@ -498,9 +502,9 @@ export function ProjectsPipeline({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         {mode === "board" ? (
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
             <div
               role="group"
               aria-label="Vista de proyectos"
@@ -1058,7 +1062,7 @@ function DraggableProjectCard({
     <div
       ref={setNodeRef}
       style={style}
-      className={isDragging ? "opacity-30" : undefined}
+      className={`no-touch-callout ${isDragging ? "opacity-30" : ""}`}
       {...attributes}
       {...listeners}
       onClick={onOpen}

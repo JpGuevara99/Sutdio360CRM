@@ -345,7 +345,7 @@ export function CotizadorIndexClient({
               + Nueva cotización
             </button>
             {createMenuOpen ? (
-              <div className="absolute right-0 z-20 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl">
+              <div className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden sm:left-auto sm:right-0 rounded-xl border border-border bg-surface py-1 shadow-xl">
                 <button
                   type="button"
                   onClick={() => openCreate("blank")}
@@ -392,7 +392,85 @@ export function CotizadorIndexClient({
             No hay cotizaciones que coincidan con la búsqueda.
           </p>
         ) : (
-          <div className="crm-scroll min-h-0 flex-1 overflow-auto">
+          <>
+          {/* Celular: tarjetas; tocar la tarjeta abre la cotización */}
+          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-auto md:hidden">
+            {quotesPagination.pageItems.map((quote) => {
+              const deletable = canDeleteQuote(quote.createdAt);
+              const status = quote.commercialStatus ?? "NONE";
+              const editHref = `/proyectos/${quote.projectId}/cotizador/${quote.id}?from=cotizador`;
+              return (
+                <li key={quote.id} className="px-4 py-3">
+                  <Link href={editHref} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {quoteLabel(quote)}
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        {clientFullName(quote.client)} ·{" "}
+                        {formatEntityCode(quote.project.publicCode)} ·{" "}
+                        {quote.status === "FINAL" ? "Final" : "Borrador"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-semibold tabular-nums text-foreground">
+                        {formatClp(quote.totalNeto)}
+                      </span>
+                      <span className="block text-[11px] text-muted">
+                        {formatInTimeZone(new Date(quote.updatedAt), TZ, "dd/MM/yy")}
+                      </span>
+                    </span>
+                  </Link>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <select
+                      value={status}
+                      onChange={(e) =>
+                        void updateCommercialStatus(
+                          quote.id,
+                          e.target.value as QuoteCommercialStatus,
+                        )
+                      }
+                      aria-label="Estado comercial"
+                      className={`min-w-0 rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none ${quoteCommercialStatusClass(status)}`}
+                    >
+                      {(
+                        Object.keys(
+                          QUOTE_COMMERCIAL_STATUS_LABELS,
+                        ) as QuoteCommercialStatus[]
+                      ).map((key) => (
+                        <option key={key} value={key}>
+                          {QUOTE_COMMERCIAL_STATUS_LABELS[key]}
+                        </option>
+                      ))}
+                    </select>
+                    <QuoteActionIconRow>
+                      <QuotePreviewIconButton
+                        href={`/proyectos/${quote.projectId}/cotizador/${quote.id}/preview?from=cotizador`}
+                      />
+                      <QuoteEditIconButton href={editHref} />
+                      <QuoteCloneIconButton
+                        onClick={() => {
+                          setError(null);
+                          setCloningId(quote.id);
+                          setCloneTargetId(quote.projectId);
+                          setProjectQuery("");
+                        }}
+                      />
+                      {deletable ? (
+                        <QuoteDeleteIconButton
+                          onClick={() => {
+                            setError(null);
+                            setDeletingId(quote.id);
+                          }}
+                        />
+                      ) : null}
+                    </QuoteActionIconRow>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="crm-scroll hidden min-h-0 flex-1 overflow-auto md:block">
             <table className="min-w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-surface-muted text-muted">
                 <tr>
@@ -503,6 +581,7 @@ export function CotizadorIndexClient({
               </tbody>
             </table>
           </div>
+          </>
         )}
         <ListPagination
           pagination={quotesPagination}

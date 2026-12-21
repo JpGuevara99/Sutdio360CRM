@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useTheme } from "@/components/theme/ThemeProvider";
 
-type NavIconName =
+export type NavIconName =
   | "optimizer"
   | "dashboard"
   | "projects"
@@ -17,7 +17,7 @@ type NavIconName =
   | "suppliers"
   | "trash";
 
-const NAV: { href: string; label: string; icon: NavIconName }[] = [
+export const NAV: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
   { href: "/proyectos", label: "Proyectos", icon: "projects" },
   { href: "/clientes", label: "Clientes", icon: "clients" },
@@ -39,7 +39,11 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
 
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
+      const stored = localStorage.getItem(STORAGE_KEY);
+      // Sin preferencia guardada: en tablet (< 1024 px) parte contraído.
+      setCollapsed(
+        stored === null ? window.innerWidth < 1024 : stored === "1",
+      );
     } catch {
       /* ignore */
     }
@@ -60,7 +64,7 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
 
   return (
     <div
-      className={`relative z-30 flex h-full shrink-0 transition-[width] duration-200 ${
+      className={`relative z-30 hidden h-full shrink-0 md:flex transition-[width] duration-200 ${
         collapsed ? "w-[76px]" : "w-64"
       } ${ready ? "" : "w-64"}`}
     >
@@ -207,7 +211,7 @@ function ShortcutLink({
   );
 }
 
-function DriveIcon() {
+export function DriveIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 87.3 78" aria-hidden>
       <path
@@ -238,7 +242,7 @@ function DriveIcon() {
   );
 }
 
-function TasksIcon() {
+export function TasksIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
       <path
@@ -254,7 +258,7 @@ function TasksIcon() {
   );
 }
 
-function CalendarIcon() {
+export function CalendarIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
       <rect x="3" y="4" width="18" height="17" rx="2.5" fill="#ffffff" />
@@ -306,7 +310,7 @@ function ChevronIcon({ direction }: { direction: "left" | "right" }) {
   );
 }
 
-function MoonIcon() {
+export function MoonIcon() {
   return (
     <svg
       width="18"
@@ -321,7 +325,7 @@ function MoonIcon() {
   );
 }
 
-function SunIcon() {
+export function SunIcon() {
   return (
     <svg
       width="18"
@@ -340,7 +344,7 @@ function SunIcon() {
   );
 }
 
-function PlusIcon() {
+export function PlusIcon() {
   return (
     <svg
       width="18"
@@ -415,7 +419,7 @@ const NAV_ICON_PATHS: Record<NavIconName, React.ReactNode> = {
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
 };
 
-function NavIcon({ name }: { name: NavIconName }) {
+export function NavIcon({ name }: { name: NavIconName }) {
   return (
     <svg
       width="20"

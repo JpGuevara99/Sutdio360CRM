@@ -45,7 +45,7 @@ export function TopBar({
   }
 
   return (
-    <header className="print:hidden flex h-16 shrink-0 items-center justify-between gap-4 bg-background px-6 pt-2">
+    <header className="print:hidden flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 pt-1 md:h-16 md:gap-4 md:px-6 md:pt-2">
       <div className="flex min-w-0 items-center gap-3">
         {backTarget ? (
           <button
@@ -62,7 +62,7 @@ export function TopBar({
           {crumbs?.map((crumb) => (
             <span
               key={crumb.href}
-              className="flex shrink-0 items-center text-sm text-muted"
+              className="hidden shrink-0 items-center text-sm text-muted sm:flex"
             >
               <Link
                 href={crumb.href}
@@ -86,12 +86,12 @@ export function TopBar({
               </span>
             </span>
           ))}
-          <h1 className="truncate text-xl font-semibold text-foreground">
+          <h1 className="truncate text-lg font-semibold text-foreground md:text-xl">
             {title}
           </h1>
         </nav>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="hidden shrink-0 items-center gap-3 md:flex">
         <span className="hidden text-sm text-muted sm:inline">
           {user?.email ?? (configured ? "Sesión activa" : "Modo desarrollo")}
         </span>

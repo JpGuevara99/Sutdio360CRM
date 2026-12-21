@@ -3,31 +3,23 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
+import { es } from "date-fns/locale";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { SyncButtons } from "@/components/crm/SyncButtons";
 import {
   DASHBOARD_SEGMENT_LABELS,
   formatDashboardAmount,
   type DashboardMetrics,
+  type DashboardRecentProject,
   type DashboardSegment,
 } from "@/lib/crm/dashboard-metrics";
-import { formatEntityCode } from "@/lib/crm/project-codes";
-import type { ProjectStatus } from "@/lib/crm/types";
+import { EntityCode } from "@/components/crm/EntityCode";
 
 const TZ = "America/Santiago";
 
-type RecentProject = {
-  id: string;
-  publicCode: string;
-  status: ProjectStatus;
-  clientName: string;
-  address: string | null;
-  visitAt: string | null;
-};
-
 type DashboardPayload = {
   metrics: DashboardMetrics;
-  recentProjects: RecentProject[];
+  recentProjects: DashboardRecentProject[];
 };
 
 function todayInputValue(): string {
@@ -110,8 +102,8 @@ export function DashboardClient({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="max-w-xl text-sm text-muted">
           Visitas, reservas y semáforo comercial de cotizaciones (enviado /
           aceptado / rechazado) con montos según reglas de última cotización.
@@ -124,7 +116,7 @@ export function DashboardClient({
         <SyncButtons />
       </div>
 
-      <section className="grid shrink-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Visitas hoy" value={metrics.visitsToday} />
         <StatCard label="Proyectos reservados" value={metrics.reservados} />
         <StatCard
@@ -153,7 +145,7 @@ export function DashboardClient({
         />
       </section>
 
-      <section className="shrink-0 rounded-xl border border-border bg-surface p-4">
+      <section className="rounded-xl border border-border bg-surface p-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Desde">
             <input
@@ -217,7 +209,112 @@ export function DashboardClient({
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
       </section>
 
-      <div className="grid min-h-0 shrink-0 gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                {DASHBOARD_SEGMENT_LABELS[listSegment]}{" "}
+                <span className="font-normal text-muted">
+                  ({metrics.segments[listSegment].count})
+                </span>
+              </h2>
+              <p className="text-sm text-muted">
+                Total{" "}
+                <span className="font-medium tabular-nums text-muted-strong">
+                  {formatDashboardAmount(metrics.segments[listSegment].amount)}
+                </span>
+              </p>
+            </div>
+            <SegmentTabs value={listSegment} onChange={setListSegment} />
+          </div>
+          <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+            {listItems.length === 0 ? (
+              <li className="px-5 py-10 text-sm text-muted">
+                Sin cotizaciones en este segmento para los filtros actuales.
+              </li>
+            ) : (
+              listItems.map((item) => (
+                <li key={item.quoteId}>
+                  <Link
+                    href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
+                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-foreground">
+                          {item.projectName}
+                        </span>
+                        <EntityCode code={item.projectCode} />
+                      </p>
+                      <p className="mt-0.5 truncate text-sm text-muted">
+                        {item.clientName}
+                        {item.quoteCode
+                          ? ` · Cotización #${item.quoteCode}`
+                          : item.title
+                            ? ` · ${item.title}`
+                            : ""}
+                        {` · ${formatInTimeZone(new Date(item.updatedAt), TZ, "dd MMM yyyy", { locale: es })}`}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-base font-semibold tabular-nums text-foreground">
+                      {formatDashboardAmount(item.amount)}
+                    </p>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </section>
+
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <h2 className="text-base font-semibold text-foreground">
+              Proyectos recientes
+            </h2>
+            <Link
+              href="/proyectos"
+              className="text-sm font-medium text-primary-text hover:underline"
+            >
+              Ver todos
+            </Link>
+          </div>
+          <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+            {data.recentProjects.length === 0 ? (
+              <li className="px-5 py-10 text-sm text-muted">
+                Aún no hay proyectos.
+              </li>
+            ) : (
+              data.recentProjects.map((project) => (
+                <li key={project.id}>
+                  <Link
+                    href={`/proyectos/${project.id}`}
+                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-foreground">
+                          {project.projectName}
+                        </span>
+                        <EntityCode code={project.publicCode} />
+                      </p>
+                      <p className="mt-0.5 truncate text-sm text-muted">
+                        {project.clientName}
+                        {project.visitAt
+                          ? ` · Visita ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm", { locale: es })}`
+                          : ""}
+                      </p>
+                    </div>
+                    <StatusBadge status={project.status} />
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </section>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-surface p-4">
           <h3 className="mb-3 text-sm font-medium text-foreground">
             Cantidad y monto por semana
@@ -232,91 +329,6 @@ export function DashboardClient({
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2">
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="shrink-0 border-b border-border px-5 py-3">
-            <h2 className="text-sm font-medium text-foreground">
-              {DASHBOARD_SEGMENT_LABELS[listSegment]} (
-              {metrics.segments[listSegment].count})
-            </h2>
-            <p className="text-xs text-muted">
-              Total{" "}
-              {formatDashboardAmount(metrics.segments[listSegment].amount)}
-            </p>
-          </div>
-          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-            {listItems.length === 0 ? (
-              <li className="px-5 py-8 text-sm text-muted">
-                Sin cotizaciones en este segmento para los filtros actuales.
-              </li>
-            ) : (
-              listItems.map((item) => (
-                <li key={item.quoteId}>
-                  <Link
-                    href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-surface-muted"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {item.quoteCode
-                          ? `Cotización #${item.quoteCode}`
-                          : item.title}{" "}
-                        <span className="font-normal text-muted">
-                          · {item.projectCode}
-                        </span>
-                      </p>
-                      <p className="text-xs text-muted">{item.clientName}</p>
-                    </div>
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {formatDashboardAmount(item.amount)}
-                    </p>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="shrink-0 border-b border-border px-5 py-3">
-            <h2 className="text-sm font-medium text-foreground">
-              Proyectos recientes
-            </h2>
-          </div>
-          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-            {data.recentProjects.length === 0 ? (
-              <li className="px-5 py-8 text-sm text-muted">
-                Aún no hay proyectos.
-              </li>
-            ) : (
-              data.recentProjects.map((project) => (
-                <li key={project.id}>
-                  <Link
-                    href={`/proyectos/${project.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-surface-muted"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {formatEntityCode(project.publicCode)}{" "}
-                        <span className="font-normal text-muted">
-                          · {project.clientName}
-                        </span>
-                      </p>
-                      <p className="text-sm text-muted">
-                        {project.address ?? "Sin dirección"}
-                        {project.visitAt
-                          ? ` · ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm")}`
-                          : null}
-                      </p>
-                    </div>
-                    <StatusBadge status={project.status} />
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-      </div>
     </div>
   );
 }
@@ -570,6 +582,40 @@ function DonutChart({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Cambia la lista entre Enviados / Aceptados / Rechazados sin subir a las tarjetas. */
+function SegmentTabs({
+  value,
+  onChange,
+}: {
+  value: DashboardSegment;
+  onChange: (segment: DashboardSegment) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Segmento de la lista"
+      className="flex rounded-full bg-surface-muted p-1 text-sm"
+    >
+      {(["SENT", "ACCEPTED", "REJECTED"] as DashboardSegment[]).map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={value === key}
+          onClick={() => onChange(key)}
+          className={`rounded-full px-3 py-1 font-medium transition ${
+            value === key
+              ? "bg-surface text-primary-text shadow-card"
+              : "text-muted hover:text-foreground"
+          }`}
+        >
+          {DASHBOARD_SEGMENT_LABELS[key]}
+        </button>
+      ))}
     </div>
   );
 }

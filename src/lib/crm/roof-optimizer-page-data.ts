@@ -1,5 +1,5 @@
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import { db } from "@/lib/db";
 
 /** Datos que necesita la pantalla del Smart Optimizer. */
@@ -25,9 +25,9 @@ export async function loadRoofOptimizerData() {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map((p) => ({
         id: p.id,
-        label: [formatEntityCode(p.publicCode), clientFullName(p.client), p.title]
+        label: `${[clientFullName(p.client), p.title?.trim()]
           .filter(Boolean)
-          .join(" · "),
+          .join(" · ")} (${shortEntityCode(p.publicCode)})`,
       })),
   };
 }

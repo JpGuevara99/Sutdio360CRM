@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { entityCodeSearchText } from "@/lib/crm/project-codes";
 import {
   serializePayment,
   type SerializedPayment,
@@ -266,7 +266,7 @@ export function buildExpenseDashboard(input: {
     })
     .filter((row) => {
       if (!q) return true;
-      const hay = `${formatEntityCode(row.publicCode)} ${row.publicCode} ${row.clientName} ${row.title ?? ""}`.toLowerCase();
+      const hay = `${entityCodeSearchText(row.publicCode)} ${row.clientName} ${row.title ?? ""}`.toLowerCase();
       return hay.includes(q);
     })
     .sort((a, b) => b.closedAt.localeCompare(a.closedAt));
@@ -295,7 +295,7 @@ export function buildExpenseDashboard(input: {
     .filter((row) => {
       if (!q) return true;
       const hay =
-        `${formatEntityCode(row.publicCode)} ${row.publicCode} ${row.clientName} ${row.title ?? ""}`.toLowerCase();
+        `${entityCodeSearchText(row.publicCode)} ${row.clientName} ${row.title ?? ""}`.toLowerCase();
       return hay.includes(q);
     })
     .sort((a, b) => a.publicCode.localeCompare(b.publicCode));

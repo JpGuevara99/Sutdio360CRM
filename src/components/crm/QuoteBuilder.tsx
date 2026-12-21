@@ -22,7 +22,7 @@ import {
   formatDecimalInput,
   parseDecimalNumber,
 } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import type { MaterialPriceOption } from "@/lib/crm/supplier-prices";
 import {
   QuoteRoofDraftsPanel,
@@ -631,7 +631,7 @@ export function QuoteBuilder({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
-            Cotizador · {formatEntityCode(project.publicCode)}
+            Cotizador · {shortEntityCode(project.publicCode)}
             {quote.quoteCode ? (
               <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 font-normal normal-case text-foreground">
                 #{quote.quoteCode}

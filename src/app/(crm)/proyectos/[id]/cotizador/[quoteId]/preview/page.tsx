@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { QuotePrintView } from "@/components/crm/QuotePrintView";
-import { formatEntityCode } from "@/lib/crm/project-codes";
 import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { parseQuoteVariant } from "@/lib/crm/quote-priced-lines";
 import { requirePageSession } from "@/lib/auth/require-page-session";
@@ -41,7 +40,8 @@ export default async function QuotePreviewPage({
   return (
     <>
       <TopBar
-        title={`Vista previa · ${formatEntityCode(project.publicCode)} · ${variantLabel}`}
+        title={`Vista previa · ${variantLabel}`}
+        code={project.publicCode}
         backHref={`/proyectos/${id}/cotizador/${quoteId}?from=${entryFrom}`}
         crumbs={projectCrumbs(project.client, project)}
       />

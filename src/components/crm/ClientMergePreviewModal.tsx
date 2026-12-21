@@ -2,7 +2,8 @@
 
 import { clientFullName } from "@/lib/crm/labels";
 import type { ClientMergePreview } from "@/lib/crm/merge-clients-types";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { useState } from "react";
 
 export function ClientMergePreviewModal({
@@ -59,8 +60,9 @@ export function ClientMergePreviewModal({
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
               El cliente unificado quedará así
             </p>
-            <p className="mt-1 text-base font-semibold text-foreground">
-              {formatEntityCode(keeper.leadCode)} · {clientFullName(keeper)}
+            <p className="mt-1 flex items-center gap-2 text-base font-semibold text-foreground">
+              {clientFullName(keeper)}
+              <EntityCode code={keeper.leadCode} />
             </p>
             <dl className="mt-3 space-y-1 text-xs text-muted-strong">
               <div className="flex justify-between gap-3">
@@ -89,9 +91,10 @@ export function ClientMergePreviewModal({
               {absorbed.map((client) => (
                 <li
                   key={client.id}
-                  className="rounded-lg border border-border px-3 py-2 text-muted-strong"
+                  className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-muted-strong"
                 >
-                  {formatEntityCode(client.leadCode)} · {clientFullName(client)}
+                  {clientFullName(client)}
+                  <EntityCode code={client.leadCode} />
                 </li>
               ))}
             </ul>
@@ -111,12 +114,12 @@ export function ClientMergePreviewModal({
                 {movingProjects.map((project) => (
                   <li key={project.id} className="flex justify-between gap-2 text-xs">
                     <span className="font-medium text-foreground">
-                      {formatEntityCode(project.publicCode)}
-                      {project.title ? ` · ${project.title}` : ""}
+                      {project.title?.trim() || "Proyecto sin nombre"}{" "}
+                      <EntityCode code={project.publicCode} />
                     </span>
                     <span className="shrink-0 text-muted">
-                      {project.fromClientCode} →{" "}
-                      {formatEntityCode(keeper.leadCode)}
+                      {shortEntityCode(project.fromClientCode)} →{" "}
+                      {shortEntityCode(keeper.leadCode)}
                     </span>
                   </li>
                 ))}

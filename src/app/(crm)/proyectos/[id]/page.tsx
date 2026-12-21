@@ -27,7 +27,12 @@ import {
   loadProjectExpenseSummary,
   quoteTotalsById,
 } from "@/lib/crm/project-expense-summary";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  formatEntityCode,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { UserIcon } from "@/components/crm/UserIcon";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
@@ -103,10 +108,16 @@ export default async function ProjectDetailPage({
     { id: "historial", label: "Historial" },
   ];
 
+  const projectName = projectDisplayName({
+    title: project.title,
+    address: project.client.address,
+  });
+
   return (
     <>
       <TopBar
-        title={formatEntityCode(project.publicCode)}
+        title={projectName}
+        code={project.publicCode}
         backHref="/proyectos"
         crumbs={projectCrumbs(project.client)}
       />
@@ -115,23 +126,26 @@ export default async function ProjectDetailPage({
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-3">
               <h2 className="text-2xl font-semibold text-foreground">
-                {formatEntityCode(project.publicCode)}
+                {projectName}
               </h2>
+              <EntityCode code={project.publicCode} className="text-xs" />
               <StatusBadge status={project.status} />
               <Link
                 href={`/clientes/${project.client.id}`}
-                title={`Ir a la ficha del cliente · ${clientFullName(project.client)}`}
+                title={`Ir a la ficha del cliente · ${formatEntityCode(project.client.leadCode)}`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary-text transition hover:ring-1 hover:ring-primary"
               >
                 <UserIcon />
-                Cliente {formatEntityCode(project.client.leadCode)} ·{" "}
                 {clientFullName(project.client)}
+                <span className="font-semibold opacity-70">
+                  {shortEntityCode(project.client.leadCode)}
+                </span>
                 <span aria-hidden>→</span>
               </Link>
             </div>
-            <p className="text-muted">
-              {project.title ?? "Proyecto sin título"}
-            </p>
+            {project.title?.trim() && project.client.address ? (
+              <p className="text-muted">{project.client.address}</p>
+            ) : null}
           </div>
           <ProjectStatusForm
             projectId={project.id}
@@ -415,8 +429,9 @@ export default async function ProjectDetailPage({
                   href={`/clientes/${project.client.id}`}
                   className="text-primary hover:underline"
                 >
-                  {formatEntityCode(project.client.leadCode)}
-                </Link>
+                  {clientFullName(project.client)}
+                </Link>{" "}
+                <EntityCode code={project.client.leadCode} />
               </p>
             </section>
 
@@ -488,7 +503,7 @@ export default async function ProjectDetailPage({
             <DeleteEntityAction
               kind="project"
               id={project.id}
-              label={formatEntityCode(project.publicCode)}
+              label={`${projectName} (${shortEntityCode(project.publicCode)})`}
             />
           </div>
         )}

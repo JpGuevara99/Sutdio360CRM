@@ -28,6 +28,12 @@ export async function loadRoofOptimizerData() {
         label: `${[clientFullName(p.client), p.title?.trim()]
           .filter(Boolean)
           .join(" · ")} (${shortEntityCode(p.publicCode)})`,
+        clientName: clientFullName(p.client),
+        title: p.title?.trim() ?? "",
+        publicCode: p.publicCode,
+        status: p.status,
+        address: p.client.address ?? "",
+        createdAt: p.createdAt.toISOString(),
       })),
   };
 }

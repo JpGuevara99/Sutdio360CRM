@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RoofDrawingSvg } from "@/components/crm/RoofDrawingSvg";
+import { ProjectPicker, type OptimizerProjectOption } from "@/components/crm/ProjectPicker";
 import {
   BEFORE_NAVIGATE_EVENT,
   type BeforeNavigateDetail,
@@ -27,7 +28,7 @@ import type { Material, RoofDraftInput, Supplier, SupplierPrice } from "@/lib/cr
 
 const money = (n: number) => `$${fmt(n, 0)}`;
 
-export type OptimizerProjectOption = { id: string; label: string };
+export type { OptimizerProjectOption } from "@/components/crm/ProjectPicker";
 
 type QuoteOption = { id: string; label: string };
 
@@ -466,25 +467,18 @@ export function RoofOptimizerEditor({
           />
         </div>
         <div className="min-w-0 flex-1 basis-56">
-          <label htmlFor="roof-project" className="mb-1 block text-xs font-medium text-muted-strong">
+          <span id="roof-project-label" className="mb-1 block text-xs font-medium text-muted-strong">
             Proyecto
-          </label>
-          <select
-            id="roof-project"
-            value={projectId ?? ""}
-            onChange={(e) => {
-              setProjectId(e.target.value || null);
+          </span>
+          <ProjectPicker
+            labelledBy="roof-project-label"
+            projects={projects}
+            value={projectId}
+            onChange={(id) => {
+              setProjectId(id);
               setDirty(true);
             }}
-            className={inputCls}
-          >
-            <option value="">Sin proyecto (vincular después)</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div className="flex items-center gap-3">
           {dirty ? <span className="text-xs text-warning">Cambios sin guardar</span> : null}

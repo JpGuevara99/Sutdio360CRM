@@ -10,7 +10,8 @@ import { NewProjectButton } from "@/components/crm/NewProjectButton";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { ensureClientDriveFolder } from "@/lib/crm/drive-sync";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectDisplayName, shortEntityCode } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { db } from "@/lib/db";
 import { isGoogleConfigured } from "@/lib/google/auth";
 
@@ -38,14 +39,16 @@ export default async function ClientDetailPage({
     <>
       <TopBar
         title={clientFullName(client)}
+        code={client.leadCode}
         backHref="/clientes"
         crumbs={[{ label: "Clientes", href: "/clientes" }]}
       />
       <PageBody className="space-y-6">
         <section className="rounded-xl border border-border bg-surface p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <h2 className="text-lg font-medium text-foreground">
-              {formatEntityCode(client.leadCode)}
+            <h2 className="flex items-center gap-2 text-lg font-medium text-foreground">
+              {clientFullName(client)}
+              <EntityCode code={client.leadCode} />
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               {isAdmin ? (
@@ -83,7 +86,7 @@ export default async function ClientDetailPage({
               size="sm"
               lockedClient={{
                 id: client.id,
-                label: `${formatEntityCode(client.leadCode)} · ${clientFullName(client)}`,
+                label: `${clientFullName(client)} (${shortEntityCode(client.leadCode)})`,
               }}
             />
           </div>
@@ -98,12 +101,16 @@ export default async function ClientDetailPage({
                     className="flex items-center justify-between px-5 py-4 hover:bg-surface-muted"
                   >
                     <div>
-                      <p className="font-medium text-foreground">
-                        {formatEntityCode(project.publicCode)}
+                      <p className="flex items-center gap-2 font-medium text-foreground">
+                        {projectDisplayName({
+                          title: project.title,
+                          address: client.address,
+                        })}
+                        <EntityCode code={project.publicCode} />
                       </p>
-                      <p className="text-sm text-muted">
-                        {project.title ?? "Sin título"}
-                      </p>
+                      {project.title?.trim() && client.address ? (
+                        <p className="text-sm text-muted">{client.address}</p>
+                      ) : null}
                     </div>
                     <StatusBadge status={project.status} />
                   </Link>
@@ -128,7 +135,7 @@ export default async function ClientDetailPage({
             <DeleteEntityAction
               kind="client"
               id={client.id}
-              label={formatEntityCode(client.leadCode)}
+              label={`${clientFullName(client)} (${shortEntityCode(client.leadCode)})`}
               extraWarning={
                 client.projectCount > 0
                   ? `Se enviarán también sus ${client.projectCount} proyecto${

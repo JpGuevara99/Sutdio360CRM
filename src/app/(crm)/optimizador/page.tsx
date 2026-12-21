@@ -2,7 +2,7 @@ import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { RoofDraftsList } from "@/components/crm/RoofDraftsList";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import { roofDraftTitle } from "@/lib/crm/roof-drafts";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
@@ -25,7 +25,7 @@ export default async function RoofDraftsPage() {
               total: d.snapshot?.total ?? null,
               projectId: project?.id ?? null,
               projectLabel: project
-                ? `${formatEntityCode(project.publicCode)} · ${clientFullName(project.client)}`
+                ? `${clientFullName(project.client)} (${shortEntityCode(project.publicCode)})`
                 : null,
               hasQuote: Boolean(d.quoteId),
               updatedAt: d.updatedAt.toISOString(),

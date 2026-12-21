@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import type { Client } from "@/lib/crm/types";
 
 export function ClientEditForm({ client }: { client: Client }) {
@@ -51,7 +51,7 @@ export function ClientEditForm({ client }: { client: Client }) {
     return (
       <div className="space-y-3">
         <dl className="space-y-2 text-sm">
-          <Row label="Cliente" value={formatEntityCode(client.leadCode)} />
+          <Row label="Código" value={shortEntityCode(client.leadCode)} />
           <Row
             label="Nombre"
             value={`${client.firstName} ${client.lastName}`.trim()}

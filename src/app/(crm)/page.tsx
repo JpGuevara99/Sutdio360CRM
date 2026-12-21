@@ -3,7 +3,10 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { DashboardClient } from "@/components/crm/DashboardClient";
-import { buildDashboardMetrics } from "@/lib/crm/dashboard-metrics";
+import {
+  buildDashboardMetrics,
+  buildRecentProjects,
+} from "@/lib/crm/dashboard-metrics";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db, usingFirestore } from "@/lib/db";
@@ -52,20 +55,13 @@ export default async function DashboardPage() {
 
   const initial = {
     metrics,
-    recentProjects: projects.slice(0, 10).map((p) => ({
-      id: p.id,
-      publicCode: p.publicCode,
-      status: p.status,
-      clientName: `${p.client.firstName} ${p.client.lastName}`.trim(),
-      address: p.client.address,
-      visitAt: p.visits[0]?.scheduledAt?.toISOString() ?? null,
-    })),
+    recentProjects: buildRecentProjects(projects),
   };
 
   return (
     <>
       <TopBar title="Dashboard CRM" />
-      <PageBody fill>
+      <PageBody>
         <DashboardClient
           usingFirestore={usingFirestore()}
           initial={initial}

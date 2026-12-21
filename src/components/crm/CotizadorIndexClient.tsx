@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { clientFullName, formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { canDeleteQuote } from "@/lib/crm/quote-delete";
 import {
   QUOTE_COMMERCIAL_STATUS_LABELS,
@@ -96,11 +101,8 @@ export function CotizadorIndexClient({
     if (!q) return projects;
     return projects.filter((p) => {
       const hay =
-        `${p.publicCode} ${p.clientName} ${p.title ?? ""} ${p.address ?? ""}`.toLowerCase();
-      return (
-        hay.includes(q) ||
-        formatEntityCode(p.publicCode).toLowerCase().includes(q)
-      );
+        `${entityCodeSearchText(p.publicCode)} ${p.clientName} ${p.title ?? ""} ${p.address ?? ""}`.toLowerCase();
+      return hay.includes(q);
     });
   }, [projects, projectQuery]);
 
@@ -111,8 +113,7 @@ export function CotizadorIndexClient({
       const hay = [
         quote.quoteCode ?? "",
         quote.title,
-        quote.project.publicCode,
-        formatEntityCode(quote.project.publicCode),
+        entityCodeSearchText(quote.project.publicCode),
         clientFullName(quote.client),
         quote.project.title ?? "",
       ]
@@ -408,7 +409,11 @@ export function CotizadorIndexClient({
                       </span>
                       <span className="block truncate text-xs text-muted">
                         {clientFullName(quote.client)} ·{" "}
-                        {formatEntityCode(quote.project.publicCode)} ·{" "}
+                        {projectDisplayName({
+                          title: quote.project.title,
+                          address: quote.client.address,
+                        })}{" "}
+                        · {shortEntityCode(quote.project.publicCode)} ·{" "}
                         {quote.status === "FINAL" ? "Final" : "Borrador"}
                       </span>
                     </span>
@@ -502,9 +507,13 @@ export function CotizadorIndexClient({
                       <td className="px-4 py-3">
                         <Link
                           href={`/proyectos/${quote.projectId}`}
-                          className="text-primary hover:underline"
+                          className="inline-flex items-center gap-2 text-foreground hover:text-primary-text hover:underline"
                         >
-                          {formatEntityCode(quote.project.publicCode)}
+                          {projectDisplayName({
+                            title: quote.project.title,
+                            address: quote.client.address,
+                          })}
+                          <EntityCode code={quote.project.publicCode} />
                         </Link>
                       </td>
                       <td className="px-4 py-3 text-muted-strong">
@@ -832,8 +841,8 @@ function CreateQuoteModal({
                           {quoteLabel(quote)}
                         </p>
                         <p className="mt-1 text-xs text-muted-strong">
-                          {formatEntityCode(quote.project.publicCode)} ·{" "}
-                          {clientFullName(quote.client)}
+                          {clientFullName(quote.client)} ·{" "}
+                          {shortEntityCode(quote.project.publicCode)}
                         </p>
                         <p className="mt-2 text-sm font-medium tabular-nums text-foreground">
                           {formatClp(quote.totalNeto)}
@@ -952,16 +961,20 @@ function ProjectCardGrid({
                   : "border-border bg-surface hover:border-primary hover:bg-primary-soft/30"
               }`}
             >
-              <p className="text-xs font-medium uppercase tracking-wide text-primary">
-                {formatEntityCode(project.publicCode)}
+              <p className="flex items-start justify-between gap-2 text-sm font-semibold text-foreground">
+                <span className="line-clamp-2">
+                  {projectDisplayName(project)}
+                </span>
+                <EntityCode code={project.publicCode} />
               </p>
-              <p className="mt-1 text-sm font-semibold text-foreground">
+              <p className="mt-1 text-sm text-muted-strong">
                 {project.clientName}
               </p>
-              <p className="mt-1 line-clamp-2 text-xs text-muted">
-                {project.title ?? "Sin título"}
-                {project.address ? ` · ${project.address}` : ""}
-              </p>
+              {project.title?.trim() && project.address ? (
+                <p className="mt-1 line-clamp-2 text-xs text-muted">
+                  {project.address}
+                </p>
+              ) : null}
             </button>
           );
         })

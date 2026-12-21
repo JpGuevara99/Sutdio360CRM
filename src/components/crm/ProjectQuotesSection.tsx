@@ -10,7 +10,7 @@ import type {
   QuoteCommercialStatus,
 } from "@/lib/crm/types";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { formatEntityCode, shortEntityCode } from "@/lib/crm/project-codes";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import { canDeleteQuote } from "@/lib/crm/quote-delete";
 import {
@@ -350,7 +350,9 @@ export function ProjectQuotesSection({
               >
                 {projectOptions.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {formatEntityCode(p.publicCode)} · {clientFullName(p.client)}
+                    {clientFullName(p.client)}
+                    {p.title?.trim() ? ` · ${p.title.trim()}` : ""} (
+                    {shortEntityCode(p.publicCode)})
                     {p.id === projectId ? " (este proyecto)" : ""}
                   </option>
                 ))}

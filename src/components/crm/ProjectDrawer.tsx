@@ -17,7 +17,12 @@ import {
   type FollowUpState,
 } from "@/components/crm/FollowUpControls";
 import { VISIT_SOURCE_LABELS, clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  formatEntityCode,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type {
   Client,
   FileRef,
@@ -270,8 +275,16 @@ export function ProjectDrawer({
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
               Proyecto
             </p>
-            <h2 className="truncate text-lg font-semibold text-foreground">
-              {project ? formatEntityCode(project.publicCode) : "Cargando…"}
+            <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+              <span className="truncate">
+                {project
+                  ? projectDisplayName({
+                      title: project.title,
+                      address: project.client.address,
+                    })
+                  : "Cargando…"}
+              </span>
+              {project ? <EntityCode code={project.publicCode} /> : null}
             </h2>
           </div>
           <button
@@ -300,11 +313,14 @@ export function ProjectDrawer({
                 <StatusBadge status={project.status} />
                 <Link
                   href={`/clientes/${project.client.id}`}
-                  title={`Ir a la ficha del cliente · ${clientFullName(project.client)}`}
+                  title={`Ir a la ficha del cliente · ${formatEntityCode(project.client.leadCode)}`}
                   className="inline-flex items-center gap-1 rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text transition hover:ring-1 hover:ring-primary"
                 >
                   <UserIcon size={12} />
-                  {formatEntityCode(project.client.leadCode)}
+                  {clientFullName(project.client)}
+                  <span className="font-semibold opacity-70">
+                    {shortEntityCode(project.client.leadCode)}
+                  </span>
                 </Link>
                 <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-900">
                   Seg. {project.followUpCount}/{followUpSettings.count}

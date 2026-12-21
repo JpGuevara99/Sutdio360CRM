@@ -4,6 +4,7 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import {
   buildDashboardMetrics,
+  buildRecentProjects,
   type DashboardSegment,
 } from "@/lib/crm/dashboard-metrics";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
@@ -85,13 +86,6 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     metrics,
-    recentProjects: projects.slice(0, 10).map((p) => ({
-      id: p.id,
-      publicCode: p.publicCode,
-      status: p.status,
-      clientName: `${p.client.firstName} ${p.client.lastName}`.trim(),
-      address: p.client.address,
-      visitAt: p.visits[0]?.scheduledAt?.toISOString() ?? null,
-    })),
+    recentProjects: buildRecentProjects(projects),
   });
 }

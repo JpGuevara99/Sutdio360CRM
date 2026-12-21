@@ -32,7 +32,11 @@ import { NewProjectButton } from "@/components/crm/NewProjectButton";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectsListView } from "@/components/crm/ProjectsListView";
 import { formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { isFollowUpStopped } from "@/lib/crm/follow-ups";
 import {
   CLOSED_STAGE_VISIBLE_DAYS,
@@ -184,10 +188,8 @@ export function ProjectsPipeline({
     const q = query.trim().toLowerCase();
     if (!q) return projects;
     return projects.filter((project) => {
-      const code = formatEntityCode(project.publicCode).toLowerCase();
       return (
-        code.includes(q) ||
-        project.publicCode.toLowerCase().includes(q) ||
+        entityCodeSearchText(project.publicCode).includes(q) ||
         project.clientName.toLowerCase().includes(q) ||
         (project.title ?? "").toLowerCase().includes(q) ||
         (project.address ?? "").toLowerCase().includes(q)
@@ -1091,16 +1093,19 @@ function ProjectCard({
           : "hover:border-primary"
       }`}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-primary">
-          {formatEntityCode(project.publicCode)}
-        </p>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <EntityCode code={project.publicCode} />
         <StatusBadge status={project.status} />
       </div>
-      <p className="text-sm font-medium text-foreground">{project.clientName}</p>
-      <p className="mt-0.5 line-clamp-2 text-xs text-muted">
-        {project.address ?? "Sin dirección"}
+      <p className="line-clamp-2 text-sm font-semibold text-foreground">
+        {projectDisplayName(project)}
       </p>
+      <p className="text-sm text-muted-strong">{project.clientName}</p>
+      {project.title?.trim() ? (
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+          {project.address ?? "Sin dirección"}
+        </p>
+      ) : null}
       <div className="mt-2 space-y-0.5 text-xs text-muted">
         <p>
           Visita:{" "}

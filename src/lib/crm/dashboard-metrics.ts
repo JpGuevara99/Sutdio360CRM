@@ -189,6 +189,17 @@ export function buildPeriodBuckets(
   return buckets;
 }
 
+/**
+ * Clasifica las cotizaciones en Enviados / Aceptados / Rechazados.
+ *
+ * Solo necesita las cotizaciones con `updatedAt >= from`: las aceptadas se
+ * filtran una a una por rango, y para "última del proyecto" / "última enviada"
+ * cualquier cotización más reciente que la elegida también cumple
+ * `updatedAt >= from`, así que nunca falta. Por eso el dashboard consulta
+ * Firestore con `updatedAt >= from` (ver loadDashboardQuotes). El límite `to`
+ * no se puede aplicar en la consulta: una cotización más nueva que `to` sigue
+ * contando como la última del proyecto.
+ */
 export function computeDashboardQuoteSegments(input: {
   quotes: Quote[];
   costsByQuoteId: Map<string, QuoteCosts>;
@@ -269,6 +280,25 @@ export function computeDashboardQuoteSegments(input: {
   }
 
   return { ACCEPTED: accepted, REJECTED: rejected, SENT: sent };
+}
+
+/** Cotizaciones que necesita el dashboard para el rango `from`. */
+export function loadDashboardQuotes(
+  repo: {
+    listQuotesUpdatedSince(since: Date): Promise<Quote[]>;
+    listAllQuotes(): Promise<Quote[]>;
+  },
+  from: Date | null,
+): Promise<Quote[]> {
+  return from ? repo.listQuotesUpdatedSince(from) : repo.listAllQuotes();
+}
+
+/** Proyectos activos con un estado, a partir de la lista ya cargada. */
+export function countProjectsWithStatus(
+  projects: Project[],
+  status: Project["status"],
+): number {
+  return projects.filter((p) => p.status === status && !p.deletedAt).length;
 }
 
 export function buildDashboardMetrics(input: {

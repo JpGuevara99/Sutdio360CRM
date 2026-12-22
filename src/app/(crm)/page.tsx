@@ -5,6 +5,8 @@ import { PageBody } from "@/components/crm/PageBody";
 import { DashboardClient } from "@/components/crm/DashboardClient";
 import {
   buildDashboardMetrics,
+  countProjectsWithStatus,
+  loadDashboardQuotes,
   buildRecentProjects,
 } from "@/lib/crm/dashboard-metrics";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
@@ -27,12 +29,14 @@ export default async function DashboardPage() {
   const rangeFrom = fromZonedTime(startOfDay(fromZoned), TZ);
   const rangeTo = dayEnd;
 
-  const [visitsToday, reservados, projects, quotes] = await Promise.all([
+  // "Reservados" sale de la lista de proyectos ya cargada, y solo se leen las
+  // cotizaciones modificadas dentro del rango.
+  const [visitsToday, projects, quotes] = await Promise.all([
     db.countVisitsBetween(dayStart, dayEnd),
-    db.countProjectsByStatus("RESERVADO"),
     db.listProjects(),
-    db.listAllQuotes(),
+    loadDashboardQuotes(db, rangeFrom),
   ]);
+  const reservados = countProjectsWithStatus(projects, "RESERVADO");
 
   // Las métricas solo miran cotizaciones con estado comercial, y los costos
   // vienen guardados en cada una: no hace falta leer sus líneas.

@@ -90,6 +90,7 @@ type StoreShape = {
   projectCodeValue: number;
   leadCodeValue: number;
   calendarSyncToken: string | null;
+  calendarEventVersions?: Record<string, string>;
   companySettings: CompanySettings | null;
   followUpSettings: FollowUpSettings | null;
 };
@@ -1396,6 +1397,21 @@ export async function setCalendarSyncToken(syncToken: string): Promise<void> {
   await save(store);
 }
 
+export async function getCalendarEventVersions(): Promise<
+  Record<string, string>
+> {
+  const store = await load();
+  return { ...(store.calendarEventVersions ?? {}) };
+}
+
+export async function setCalendarEventVersions(
+  versions: Record<string, string>,
+): Promise<void> {
+  const store = await load();
+  store.calendarEventVersions = { ...versions };
+  await save(store);
+}
+
 export async function upsertStaffUser(input: {
   firebaseUid: string;
   email: string;
@@ -1770,6 +1786,14 @@ export async function listRecentQuotes(
     result.push({ ...quote, project, client: project.client });
   }
   return result;
+}
+
+/** Cotizaciones modificadas desde `since` (igual que en Firestore). */
+export async function listQuotesUpdatedSince(since: Date): Promise<Quote[]> {
+  const store = await load();
+  return store.quotes
+    .filter((q) => q.updatedAt.getTime() >= since.getTime())
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
 export async function listAllQuotes(): Promise<Quote[]> {

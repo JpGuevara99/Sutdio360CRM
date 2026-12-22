@@ -1,14 +1,24 @@
 /**
- * Caché en memoria para lecturas de colecciones completas de Firestore.
+ * Caché en memoria para lecturas de Firestore.
  *
  * El plan Spark cuenta una lectura por documento devuelto. Guardamos la promesa
  * para que llamadas simultáneas y lecturas repetidas en este proceso compartan
  * una consulta; las escrituras invalidan las claves de los datos modificados.
  *
+ * Claves:
+ * - `collection:<nombre>`: una colección completa.
+ * - `query:<...>`: consultas filtradas que pueden cruzar varias colecciones
+ *   (papelera, cotizaciones recientes, conteos del dashboard). Se vacían todas
+ *   cuando se invalida cualquier `collection:*`, así no hay que mapear a mano
+ *   qué escritura afecta a cada consulta.
+ *
  * TTL configurable con CRM_DB_CACHE_TTL_MS (0 desactiva la caché).
  */
 
 const DEFAULT_TTL_MS = 180_000;
+
+const COLLECTION_PREFIX = "collection:";
+const QUERY_PREFIX = "query:";
 
 type Entry = { expiresAt: number; promise: Promise<unknown> };
 
@@ -42,6 +52,12 @@ export function invalidateQueryCache(...keys: string[]): void {
   if (keys.length === 0) {
     entries.clear();
     return;
+  }
+  if (
+    keys.some((key) => key.startsWith(COLLECTION_PREFIX)) &&
+    !keys.includes(`${QUERY_PREFIX}*`)
+  ) {
+    keys = [...keys, `${QUERY_PREFIX}*`];
   }
   for (const key of keys) {
     if (key.endsWith("*")) {

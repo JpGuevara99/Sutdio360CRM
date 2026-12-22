@@ -4,6 +4,8 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import {
   buildDashboardMetrics,
+  countProjectsWithStatus,
+  loadDashboardQuotes,
   buildRecentProjects,
   type DashboardSegment,
 } from "@/lib/crm/dashboard-metrics";
@@ -59,12 +61,14 @@ export async function GET(request: Request) {
   const dayStart = fromZonedTime(startOfDay(zonedNow), TZ);
   const dayEnd = fromZonedTime(endOfDay(zonedNow), TZ);
 
-  const [visitsToday, reservados, projects, quotes] = await Promise.all([
+  // "Reservados" sale de la lista de proyectos ya cargada, y solo se leen las
+  // cotizaciones modificadas dentro del rango.
+  const [visitsToday, projects, quotes] = await Promise.all([
     db.countVisitsBetween(dayStart, dayEnd),
-    db.countProjectsByStatus("RESERVADO"),
     db.listProjects(),
-    db.listAllQuotes(),
+    loadDashboardQuotes(db, from),
   ]);
+  const reservados = countProjectsWithStatus(projects, "RESERVADO");
 
   // Los costos vienen guardados en cada cotización: sin leer líneas.
   const costsByQuoteId = await resolveQuoteCosts(

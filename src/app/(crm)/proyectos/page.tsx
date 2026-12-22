@@ -30,12 +30,21 @@ export default async function ProjectsPage() {
     console.error("ProjectsPage: syncDueFollowUps failed", error);
   }
 
-  const [stages, projects, followUpSettings, quotes] = await Promise.all([
+  const [stages, projects, followUpSettings] = await Promise.all([
     db.listPipelineStages(),
     db.listProjects(),
     db.getFollowUpSettings(),
-    db.listAllQuotes(),
   ]);
+
+  const closedStageId =
+    stages.find((stage) => isClosedStageName(stage.name))?.id ?? null;
+  const closedSplit = splitVisibleClosedProjects(projects, closedStageId);
+
+  // Solo las cotizaciones de los proyectos visibles en el tablero (los cerrados
+  // antiguos quedan ocultos), en vez de la colección completa.
+  const quotes = await db.listQuotesByProjectIds(
+    closedSplit.visible.map((project) => project.id),
+  );
 
   // Monto visible en la tarjeta: total de la última cotización del proyecto
   const latestQuoteByProject = new Map<string, (typeof quotes)[number]>();
@@ -59,10 +68,6 @@ export default async function ProjectsPage() {
     );
     amountByProject.set(projectId, totals.totalConIva);
   }
-
-  const closedStageId =
-    stages.find((stage) => isClosedStageName(stage.name))?.id ?? null;
-  const closedSplit = splitVisibleClosedProjects(projects, closedStageId);
 
   const boardProjects: BoardProject[] = closedSplit.visible.map((project) => {
     const visit = project.visits[0];

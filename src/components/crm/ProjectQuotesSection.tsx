@@ -10,7 +10,7 @@ import type {
   QuoteCommercialStatus,
 } from "@/lib/crm/types";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { formatEntityCode, shortEntityCode } from "@/lib/crm/project-codes";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import { canDeleteQuote } from "@/lib/crm/quote-delete";
 import {
@@ -196,7 +196,7 @@ export function ProjectQuotesSection({
           type="button"
           disabled={busy}
           onClick={() => void createQuote()}
-          className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           {busy ? "Creando…" : "Nueva cotización"}
         </button>
@@ -350,7 +350,9 @@ export function ProjectQuotesSection({
               >
                 {projectOptions.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {formatEntityCode(p.publicCode)} · {clientFullName(p.client)}
+                    {clientFullName(p.client)}
+                    {p.title?.trim() ? ` · ${p.title.trim()}` : ""} (
+                    {shortEntityCode(p.publicCode)})
                     {p.id === projectId ? " (este proyecto)" : ""}
                   </option>
                 ))}
@@ -369,7 +371,7 @@ export function ProjectQuotesSection({
                 type="button"
                 disabled={busy || projectsLoading || !cloneTargetId}
                 onClick={() => void confirmClone()}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               >
                 {busy ? "Clonando…" : "Clonar"}
               </button>

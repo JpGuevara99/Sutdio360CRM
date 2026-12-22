@@ -129,6 +129,15 @@ export type ProjectExpenseCategory =
   | "SUBCONTRATOS"
   | "OTROS";
 
+/** Comprobante de pago de un gasto, guardado en Drive (carpeta Gastos del proyecto). */
+export type ExpenseAttachment = {
+  driveFileId: string;
+  name: string;
+  mimeType: string | null;
+  webViewLink: string | null;
+  uploadedAt: Date;
+};
+
 /** Gasto real registrado sobre un proyecto elegible para seguimiento */
 export type ProjectExpense = {
   id: string;
@@ -137,7 +146,235 @@ export type ProjectExpense = {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  /** N° de factura o boleta, opcional */
+  invoiceNumber: string;
+  attachments: ExpenseAttachment[];
   createdAt: Date;
+  updatedAt: Date;
+};
+
+export type ProjectPaymentMethod =
+  | "TRANSFERENCIA"
+  | "EFECTIVO"
+  | "CHEQUE"
+  | "TARJETA"
+  | "OTRO";
+
+/**
+ * Pago (abono) que el cliente hace sobre un proyecto: pie, cuota, saldo final…
+ * Lo realmente disponible del proyecto = pagos recibidos − gastos.
+ */
+export type ProjectPayment = {
+  id: string;
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  /** Concepto: "Pie inicial", "Cuota 2", N° de transferencia… */
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/**
+ * Orden de compra (pre-gasto): materiales y cantidades que se piden a un
+ * proveedor, sin precios. Cuando llega la factura se registra el monto real y
+ * la orden se convierte en un gasto de Materiales.
+ */
+export type PurchaseOrderStatus = "PENDIENTE" | "REGISTRADA";
+export type PurchaseOrderDeliveryMode = "DESPACHO" | "RETIRO";
+
+export type PurchaseOrderLine = {
+  /** Material del catálogo (null si se escribió a mano) */
+  materialId: string | null;
+  name: string;
+  categoryName: string;
+  unit: MaterialUnit;
+  quantity: number;
+};
+
+export type PurchaseOrder = {
+  id: string;
+  projectId: string;
+  /** Correlativo global: 1 → OC-0001 */
+  number: number;
+  status: PurchaseOrderStatus;
+  orderDate: Date;
+  /** Proveedor de la lista (null si se escribió a mano) */
+  supplierId: string | null;
+  /** Proveedor (bloque "Para"): copia al momento de la orden */
+  supplierName: string;
+  supplierRut: string;
+  supplierAddress: string;
+  /** Contacto, teléfono, correo o dirección del proveedor */
+  supplierDetails: string;
+  /** Dirección de entrega (bloque "Enviar a") */
+  deliveryAddress: string;
+  /** DESPACHO = enviar a la dirección; RETIRO = retiro personal */
+  deliveryMode: PurchaseOrderDeliveryMode;
+  /** Quién solicita la compra */
+  requestedBy: string;
+  /** Fecha de entrega solicitada, opcional */
+  deliveryDate: Date | null;
+  notes: string;
+  lines: PurchaseOrderLine[];
+  /** Gasto creado al registrar el monto real */
+  expenseId: string | null;
+  /** Monto real registrado (copia del gasto, para mostrarlo en la orden) */
+  actualAmount: number | null;
+  /** N° de factura registrado junto al monto */
+  invoiceNumber: string;
+  registeredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Proveedor de la lista de proveedores (se usa en las órdenes de compra). */
+export type Supplier = {
+  id: string;
+  /** Nombre completo / razón social */
+  name: string;
+  rut: string;
+  address: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/**
+ * Precio que un proveedor ofrece por un material de la lista de materiales.
+ * Es distinto del precio de costo de la lista (`Material.costPrice`).
+ */
+export type SupplierPrice = {
+  id: string;
+  supplierId: string;
+  materialId: string;
+  /** Precio por unidad de medida del material, en CLP */
+  price: number;
+  /** Nota libre (ej. "con IVA", "cotización 12/2026") */
+  note: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Datos que se ingresan en el Smart Optimizer (techo de policarbonato). */
+export type RoofDraftInput = {
+  /** "rect" = medidas; "grid" = forma dibujada en cuadrícula */
+  mode: "rect" | "grid";
+  /** Ancho total a lo largo del alero (m) */
+  width: number;
+  /** Caída horizontal por agua (m) */
+  run: number;
+  /** Pendiente (%) */
+  slopePercent: number;
+  /** Voladizo sobre el alero (m) */
+  overhang: number;
+  /** Número de aguas (1 o 2) */
+  waters: 1 | 2;
+  /** Calibre del alveolar en mm */
+  gauge: "6" | "8" | "10";
+  /** Traslape lateral (cm) */
+  sideOverlapCm: number;
+  boltsPerMeter: number;
+  boltLines: number;
+  /** Unidades de sellador por plancha */
+  sealantPerSheet: number;
+  /** Proveedor elegido para el detalle (null = el más barato) */
+  detailSupplierId: string | null;
+  /** Medida de cada cuadro de la cuadrícula (m) */
+  gridStep: number;
+  /** Hacia dónde cae el agua en el dibujo */
+  gridDirection: "down" | "up" | "right" | "left";
+  /** Esquinas del dibujo, en cuadros */
+  gridPoints: Array<[number, number]>;
+  gridClosed: boolean;
+};
+
+/** Esquema de planchas, en coordenadas de un lienzo de 420 × 260. */
+export type RoofDrawing = {
+  width: number;
+  height: number;
+  /** Planchas (rectángulos) */
+  sheets: Array<{ x: number; y: number; w: number; h: number }>;
+  /** Contorno del techo dibujado (solo modo cuadrícula) */
+  outline: Array<[number, number]> | null;
+  /** Marco de referencia punteado (solo modo medidas) */
+  frame: { x: number; y: number; w: number; h: number } | null;
+  /** Cota vertical a la izquierda */
+  dimension: { x: number; y1: number; y2: number; label: string } | null;
+  /** Textos sueltos */
+  labels: Array<{ x: number; y: number; text: string; anchor: "start" | "middle" | "end" }>;
+};
+
+/** Línea del resumen de compra de un borrador. */
+export type RoofPurchaseRow = {
+  /** Ranura del optimizador (ej. sheet:6:5.8) */
+  slot: string;
+  description: string;
+  materialId: string | null;
+  quantity: number;
+  supplierId: string | null;
+  supplierName: string;
+  unitPrice: number;
+  total: number;
+};
+
+/** Imagen adjunta a una cotización (p. ej. un render de SketchUp). */
+export type QuoteImage = {
+  id: string;
+  quoteId: string;
+  projectId: string;
+  /** Texto opcional bajo la imagen en el PDF */
+  caption: string;
+  mimeType: "image/jpeg" | "image/png";
+  width: number;
+  height: number;
+  /** Tamaño en bytes del archivo */
+  size: number;
+  /** Orden dentro de la cotización (menor primero) */
+  order: number;
+  createdAt: Date;
+};
+
+/** Imagen con su contenido (base64), para el PDF y la descarga. */
+export type QuoteImageWithData = QuoteImage & { dataBase64: string };
+
+/** Resultado del optimizador guardado junto al borrador. */
+export type RoofDraftSnapshot = {
+  /** Proveedor usado en el detalle */
+  supplierName: string;
+  headline: string;
+  facts: Array<{ label: string; value: string }>;
+  rows: RoofPurchaseRow[];
+  total: number;
+  drawing: RoofDrawing;
+};
+
+/** Borrador de medición de techo (Smart Optimizer). */
+export type RoofDraft = {
+  id: string;
+  title: string;
+  projectId: string | null;
+  quoteId: string | null;
+  /** Si es true, el esquema y el resumen de compra se muestran en la cotización */
+  showInQuote: boolean;
+  /** Si es true, el resumen de compra en la cotización incluye proveedores y costos */
+  showCostsInQuote: boolean;
+  /** Dentro del anexo: mostrar el esquema de planchas (por defecto sí) */
+  showSchemeInQuote: boolean;
+  /** Dentro del anexo: mostrar la lista de materiales (por defecto sí) */
+  showMaterialsInQuote: boolean;
+  input: RoofDraftInput;
+  snapshot: RoofDraftSnapshot | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Qué material de la lista corresponde a cada ranura del optimizador. */
+export type RoofOptimizerSettings = {
+  slots: Record<string, string>;
   updatedAt: Date;
 };
 
@@ -185,7 +422,36 @@ export type AuditAction =
   | "CLIENT_MERGE"
   | "QUOTE_DELETE"
   | "PIPELINE_STAGE_DELETE"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "PROJECT_CLOSED_AMOUNT_UPDATE"
+  | "PROJECT_CLOSE"
+  | "PROJECT_STAGE_CHANGE"
+  | "PROJECT_EXPENSE_CREATE"
+  | "PROJECT_EXPENSE_UPDATE"
+  | "PROJECT_EXPENSE_DELETE"
+  | "PROJECT_PAYMENT_CREATE"
+  | "PROJECT_PAYMENT_UPDATE"
+  | "PROJECT_PAYMENT_DELETE"
+  | "PURCHASE_ORDER_CREATE"
+  | "PURCHASE_ORDER_UPDATE"
+  | "PURCHASE_ORDER_DELETE"
+  | "PURCHASE_ORDER_REGISTER"
+  | "PROJECT_EXPENSE_ATTACHMENT_ADD"
+  | "PROJECT_EXPENSE_ATTACHMENT_DELETE"
+  | "SUPPLIER_CREATE"
+  | "SUPPLIER_UPDATE"
+  | "SUPPLIER_DELETE"
+  | "SUPPLIER_PRICE_CREATE"
+  | "SUPPLIER_PRICE_UPDATE"
+  | "SUPPLIER_PRICE_DELETE"
+  | "ROOF_DRAFT_CREATE"
+  | "ROOF_DRAFT_UPDATE"
+  | "ROOF_DRAFT_DELETE"
+  | "ROOF_DRAFT_LINK"
+  | "ROOF_DRAFT_QUOTE"
+  | "QUOTE_IMAGE_ADD"
+  | "QUOTE_IMAGE_UPDATE"
+  | "QUOTE_IMAGE_DELETE";
 
 export type AuditLog = {
   id: string;

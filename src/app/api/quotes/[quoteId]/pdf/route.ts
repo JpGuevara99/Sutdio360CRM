@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { buildQuotePdfBuffer } from "@/lib/crm/quote-pdf";
+import { loadQuoteRoofAnnexes } from "@/lib/crm/quote-roof-annexes";
 import { parseQuoteVariant } from "@/lib/crm/quote-priced-lines";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import { formatInTimeZone } from "date-fns-tz";
@@ -31,8 +32,14 @@ export async function GET(
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
-  const company = await db.getCompanySettings();
+  const [company, roofAnnexes, images] = await Promise.all([
+    db.getCompanySettings(),
+    loadQuoteRoofAnnexes(quote.id),
+    db.listQuoteImagesWithData(quote.id),
+  ]);
   const buffer = await buildQuotePdfBuffer({
+    roofAnnexes,
+    images,
     quote,
     project,
     client: project.client,

@@ -609,7 +609,7 @@ export function MaterialsManager({
               title="Agregar"
               aria-label="Agregar material o categoría"
               aria-expanded={plusMenuOpen}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1a73e8] text-white shadow-sm hover:bg-[#1765cc]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm hover:bg-brand-hover"
             >
               <PlusIcon />
             </button>
@@ -886,7 +886,7 @@ export function MaterialsManager({
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
                 >
                   Agregar material
                 </button>
@@ -1073,7 +1073,7 @@ export function MaterialsManager({
                             return next;
                           });
                         }}
-                        className="accent-[#1a73e8]"
+                        className="accent-brand"
                         aria-label={`Seleccionar ${material.name}`}
                       />
                       <span className="min-w-0 flex-1">
@@ -1139,7 +1139,7 @@ export function MaterialsManager({
                             return next;
                           });
                         }}
-                        className="accent-[#1a73e8]"
+                        className="accent-brand"
                         aria-label={`Seleccionar ${category.name}`}
                       />
                       {editingCategoryId === category.id ? (
@@ -1262,7 +1262,7 @@ export function MaterialsManager({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 Guardar
               </button>
@@ -1295,7 +1295,7 @@ export function MaterialsManager({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 Guardar
               </button>
@@ -1328,7 +1328,7 @@ export function MaterialsManager({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 Guardar
               </button>
@@ -1377,7 +1377,7 @@ export function MaterialsManager({
               type="button"
               disabled={saving}
               onClick={() => void confirmDelete()}
-              className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+              className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
             >
               Eliminar
             </button>
@@ -1433,7 +1433,7 @@ export function MaterialsManager({
               type="button"
               disabled={saving}
               onClick={() => void confirmDeleteCategory()}
-              className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+              className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
             >
               Eliminar
             </button>

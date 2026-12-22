@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/crm/audit";
+import {
+  describeExpense,
+  describeExpenseChanges,
+} from "@/lib/crm/project-expense-audit";
 import { serializeExpense } from "@/lib/crm/project-expense-metrics";
+import { formatPurchaseOrderCode } from "@/lib/crm/purchase-orders";
 import { db } from "@/lib/db";
 
 const updateSchema = z.object({
@@ -11,6 +17,7 @@ const updateSchema = z.object({
     .enum(["MATERIALES", "MANO_OBRA", "TRANSPORTE", "SUBCONTRATOS", "OTROS"])
     .optional(),
   expenseDate: z.string().min(1).optional(),
+  invoiceNumber: z.string().trim().max(60).optional(),
 });
 
 function parseExpenseDate(raw: string): Date | null {
@@ -56,7 +63,11 @@ export async function PATCH(
     description?: string;
     category?: typeof existing.category;
     expenseDate?: Date;
+    invoiceNumber?: string;
   } = {};
+  if (parsed.data.invoiceNumber !== undefined) {
+    patch.invoiceNumber = parsed.data.invoiceNumber;
+  }
   if (parsed.data.amount !== undefined) patch.amount = parsed.data.amount;
   if (parsed.data.description !== undefined) {
     patch.description = parsed.data.description;
@@ -70,7 +81,32 @@ export async function PATCH(
     patch.expenseDate = expenseDate;
   }
 
+  // Copia: el repositorio local puede modificar el objeto en su lugar.
+  const before = { ...existing, attachments: [...existing.attachments] };
   const expense = await db.updateProjectExpense(expenseId, patch);
+  if (
+    (patch.amount !== undefined && patch.amount !== before.amount) ||
+    (patch.invoiceNumber !== undefined &&
+      patch.invoiceNumber !== before.invoiceNumber)
+  ) {
+    const linkedOrder = await db.findPurchaseOrderByExpenseId(expenseId);
+    if (linkedOrder) {
+      await db.updatePurchaseOrder(linkedOrder.id, {
+        actualAmount: expense.amount,
+        invoiceNumber: expense.invoiceNumber,
+      });
+    }
+  }
+  const changes = describeExpenseChanges(before, expense);
+  if (changes) {
+    const project = await db.getProjectById(id);
+    await recordAudit({
+      action: "PROJECT_EXPENSE_UPDATE",
+      actorEmail: session.email,
+      target: id,
+      detail: `${project?.publicCode ?? "Proyecto"}: ${changes}`,
+    });
+  }
   return NextResponse.json({ expense: serializeExpense(expense) });
 }
 
@@ -90,5 +126,26 @@ export async function DELETE(
   }
 
   await db.deleteProjectExpense(expenseId);
+  // Si el gasto venía de una orden de compra, la orden vuelve a quedar pendiente.
+  const linkedOrder = await db.findPurchaseOrderByExpenseId(expenseId);
+  if (linkedOrder) {
+    await db.updatePurchaseOrder(linkedOrder.id, {
+      status: "PENDIENTE",
+      expenseId: null,
+      actualAmount: null,
+      registeredAt: null,
+    });
+  }
+  const project = await db.getProjectById(id);
+  await recordAudit({
+    action: "PROJECT_EXPENSE_DELETE",
+    actorEmail: session.email,
+    target: id,
+    detail: `${project?.publicCode ?? "Proyecto"}: ${describeExpense(existing)}${
+      linkedOrder
+        ? ` (${formatPurchaseOrderCode(linkedOrder.number)} vuelve a pendiente)`
+        : ""
+    }`,
+  });
   return NextResponse.json({ ok: true });
 }

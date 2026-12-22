@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useDroppable,
@@ -29,8 +30,13 @@ import { ProjectClosePanel } from "@/components/crm/ProjectClosePanel";
 import { FollowUpSettingsModal } from "@/components/crm/FollowUpSettingsModal";
 import { NewProjectButton } from "@/components/crm/NewProjectButton";
 import { StatusBadge } from "@/components/crm/StatusBadge";
+import { ProjectsListView } from "@/components/crm/ProjectsListView";
 import { formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { isFollowUpStopped } from "@/lib/crm/follow-ups";
 import {
   CLOSED_STAGE_VISIBLE_DAYS,
@@ -49,6 +55,8 @@ const TZ = "America/Santiago";
 export type BoardProject = {
   id: string;
   publicCode: string;
+  /** Nombre del proyecto (opcional) */
+  title: string | null;
   stageId: string | null;
   boardOrder: number;
   status: ProjectStatus;
@@ -72,6 +80,9 @@ type StageDTO = {
 };
 
 type Mode = "board" | "settings";
+type View = "kanban" | "list";
+
+const VIEW_STORAGE_KEY = "studio360.projectsView";
 
 const PAGE_SIZE = 20;
 /** ~5 tarjetas visibles; el resto se recorre con scroll */
@@ -106,6 +117,7 @@ export function ProjectsPipeline({
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("board");
+  const [view, setView] = useState<View>("kanban");
   const [stages, setStages] = useState(initialStages);
   const [projects, setProjects] = useState(initialProjects);
   const [followUpSettings, setFollowUpSettings] = useState(
@@ -145,19 +157,41 @@ export function ProjectsPipeline({
     setDndReady(true);
   }, []);
 
+  // Vista elegida (Kanban o lista) se recuerda en este navegador.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved === "list" || saved === "kanban") setView(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  function changeView(next: View) {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
+
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // En celular: mantener presionada la tarjeta para arrastrar; deslizar
+    // sin esperar sigue desplazando el tablero.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
 
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return projects;
     return projects.filter((project) => {
-      const code = formatEntityCode(project.publicCode).toLowerCase();
       return (
-        code.includes(q) ||
-        project.publicCode.toLowerCase().includes(q) ||
+        entityCodeSearchText(project.publicCode).includes(q) ||
         project.clientName.toLowerCase().includes(q) ||
+        (project.title ?? "").toLowerCase().includes(q) ||
         (project.address ?? "").toLowerCase().includes(q)
       );
     });
@@ -470,18 +504,48 @@ export function ProjectsPipeline({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         {mode === "board" ? (
-          <label className="relative min-w-0 max-w-sm flex-1">
-            <span className="sr-only">Buscar proyectos</span>
-            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-8 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-sm text-foreground outline-none focus:border-primary"
-            />
-          </label>
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
+            <div
+              role="group"
+              aria-label="Vista de proyectos"
+              className="inline-flex shrink-0 rounded-lg bg-surface p-1 shadow-card"
+            >
+              {(
+                [
+                  { key: "kanban", label: "Kanban", icon: <PipelineIcon /> },
+                  { key: "list", label: "Lista", icon: <ListIcon /> },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => changeView(option.key)}
+                  aria-pressed={view === option.key}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    view === option.key
+                      ? "bg-brand text-white"
+                      : "text-muted hover:text-primary-text"
+                  }`}
+                >
+                  {option.icon}
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <label className="relative min-w-0 max-w-sm flex-1">
+              <span className="sr-only">Buscar proyectos</span>
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar por código, nombre, cliente o dirección"
+                className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted focus:border-primary"
+              />
+            </label>
+          </div>
         ) : (
           <p className="text-sm text-muted">Configurar etapas del pipeline</p>
         )}
@@ -498,7 +562,10 @@ export function ProjectsPipeline({
             <NewProjectButton />
             <button
               type="button"
-              onClick={() => setMode("settings")}
+              onClick={() => {
+                changeView("kanban");
+                setMode("settings");
+              }}
               title="Configurar pipeline"
               aria-label="Configurar pipeline"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-muted hover:bg-surface-muted hover:text-foreground"
@@ -524,7 +591,23 @@ export function ProjectsPipeline({
         </p>
       ) : null}
 
-      {mode === "board" ? (
+      {mode === "board" && view === "list" ? (
+        <>
+          <ProjectsListView
+            projects={filteredProjects}
+            stages={stages}
+            onEdit={openProject}
+          />
+          {hiddenClosedCount > 0 ? (
+            <p className="shrink-0 text-xs text-muted">
+              {hiddenClosedCount} proyecto{hiddenClosedCount === 1 ? "" : "s"}{" "}
+              cerrado{hiddenClosedCount === 1 ? "" : "s"} hace más de 45 días no
+              se muestra{hiddenClosedCount === 1 ? "" : "n"}, igual que en el
+              Kanban.
+            </p>
+          ) : null}
+        </>
+      ) : mode === "board" ? (
         dndReady ? (
           <DndContext
             id="pipeline-board"
@@ -637,7 +720,7 @@ export function ProjectsPipeline({
                   type="button"
                   disabled={busy}
                   onClick={() => void addStage()}
-                  className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
                 >
                   + Nueva etapa
                 </button>
@@ -763,7 +846,7 @@ export function ProjectsPipeline({
                 type="button"
                 disabled={busy}
                 onClick={() => void confirmDeleteStage()}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
               >
                 Eliminar
               </button>
@@ -981,7 +1064,7 @@ function DraggableProjectCard({
     <div
       ref={setNodeRef}
       style={style}
-      className={isDragging ? "opacity-30" : undefined}
+      className={`no-touch-callout ${isDragging ? "opacity-30" : ""}`}
       {...attributes}
       {...listeners}
       onClick={onOpen}
@@ -1004,22 +1087,25 @@ function ProjectCard({
 
   return (
     <article
-      className={`relative cursor-grab rounded-lg border border-border bg-surface p-3 pb-8 shadow-sm active:cursor-grabbing ${
+      className={`relative cursor-grab rounded-xl border border-border bg-surface p-3 pb-8 shadow-card active:cursor-grabbing ${
         overlay
           ? "scale-[1.02] shadow-xl ring-2 ring-primary"
           : "hover:border-primary"
       }`}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-primary">
-          {formatEntityCode(project.publicCode)}
-        </p>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <EntityCode code={project.publicCode} />
         <StatusBadge status={project.status} />
       </div>
-      <p className="text-sm font-medium text-foreground">{project.clientName}</p>
-      <p className="mt-0.5 line-clamp-2 text-xs text-muted">
-        {project.address ?? "Sin dirección"}
+      <p className="line-clamp-2 text-sm font-semibold text-foreground">
+        {projectDisplayName(project)}
       </p>
+      <p className="text-sm text-muted-strong">{project.clientName}</p>
+      {project.title?.trim() ? (
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+          {project.address ?? "Sin dirección"}
+        </p>
+      ) : null}
       <div className="mt-2 space-y-0.5 text-xs text-muted">
         <p>
           Visita:{" "}
@@ -1068,8 +1154,8 @@ function ProjectCard({
         }
         className={`absolute bottom-2 right-2 inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${
           stopped
-            ? "bg-neutral-200 text-neutral-500"
-            : "bg-violet-100 text-violet-900"
+            ? "bg-hover text-muted"
+            : "bg-primary-soft text-primary-text"
         }`}
       >
         {shown}
@@ -1116,6 +1202,23 @@ function ChevronIcon({ direction }: { direction: "left" | "right" }) {
       ) : (
         <path d="m9 18 6-6-6-6" />
       )}
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
     </svg>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import type { Client } from "@/lib/crm/types";
 
 export function ClientEditForm({ client }: { client: Client }) {
@@ -51,7 +51,7 @@ export function ClientEditForm({ client }: { client: Client }) {
     return (
       <div className="space-y-3">
         <dl className="space-y-2 text-sm">
-          <Row label="Cliente" value={formatEntityCode(client.leadCode)} />
+          <Row label="Código" value={shortEntityCode(client.leadCode)} />
           <Row
             label="Nombre"
             value={`${client.firstName} ${client.lastName}`.trim()}
@@ -102,12 +102,12 @@ export function ClientEditForm({ client }: { client: Client }) {
         value={form.address}
         onChange={(v) => setForm((f) => ({ ...f, address: v }))}
       />
-      {error ? <p className="text-sm text-[#d93025]">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
           disabled={saving}
-          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           {saving ? "Guardando…" : "Guardar"}
         </button>
@@ -164,7 +164,7 @@ function Field({
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded border border-border px-3 py-2 outline-none focus:border-[#1a73e8]"
+        className="w-full rounded border border-border px-3 py-2 outline-none focus:border-primary"
       />
     </label>
   );

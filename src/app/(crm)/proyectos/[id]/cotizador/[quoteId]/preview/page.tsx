@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
 import { QuotePrintView } from "@/components/crm/QuotePrintView";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { projectCrumbs } from "@/lib/crm/breadcrumbs";
 import { parseQuoteVariant } from "@/lib/crm/quote-priced-lines";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { db } from "@/lib/db";
+import { loadQuoteRoofAnnexes } from "@/lib/crm/quote-roof-annexes";
+import { serializeQuoteImage } from "@/lib/crm/quote-images";
 
 export default async function QuotePreviewPage({
   params,
@@ -21,10 +23,12 @@ export default async function QuotePreviewPage({
 
   await requirePageSession();
 
-  const [project, quote, company] = await Promise.all([
+  const [project, quote, company, roofAnnexes, images] = await Promise.all([
     db.getProjectById(id),
     db.getQuoteById(quoteId),
     db.getCompanySettings(),
+    loadQuoteRoofAnnexes(quoteId),
+    db.listQuoteImages(quoteId),
   ]);
 
   if (!project) notFound();
@@ -36,7 +40,10 @@ export default async function QuotePreviewPage({
   return (
     <>
       <TopBar
-        title={`Vista previa · ${formatEntityCode(project.publicCode)} · ${variantLabel}`}
+        title={`Vista previa · ${variantLabel}`}
+        code={project.publicCode}
+        backHref={`/proyectos/${id}/cotizador/${quoteId}?from=${entryFrom}`}
+        crumbs={projectCrumbs(project.client, project)}
       />
       <PageBody className="print:p-0">
         <QuotePrintView
@@ -49,6 +56,8 @@ export default async function QuotePreviewPage({
           }}
           entryFrom={entryFrom}
           variant={variant}
+          roofAnnexes={roofAnnexes}
+          images={images.map(serializeQuoteImage)}
         />
       </PageBody>
     </>

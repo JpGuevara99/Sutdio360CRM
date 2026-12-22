@@ -6,15 +6,27 @@ import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useTheme } from "@/components/theme/ThemeProvider";
 
-const NAV = [
-  { href: "/", label: "Dashboard", icon: "▣" },
-  { href: "/proyectos", label: "Proyectos", icon: "▤" },
-  { href: "/clientes", label: "Clientes", icon: "☺" },
-  { href: "/materiales", label: "Lista de Materiales", icon: "▦" },
-  { href: "/cotizador", label: "Cotizador", icon: "☰" },
-  { href: "/gastos", label: "Gastos", icon: "◈" },
-  { href: "/leads/nuevo", label: "Nuevo Lead / Proyecto", icon: "+" },
-  { href: "/papelera", label: "Papelera de Reciclaje", icon: "🗑" },
+export type NavIconName =
+  | "optimizer"
+  | "dashboard"
+  | "projects"
+  | "clients"
+  | "materials"
+  | "quotes"
+  | "finance"
+  | "suppliers"
+  | "trash";
+
+export const NAV: { href: string; label: string; icon: NavIconName }[] = [
+  { href: "/", label: "Dashboard", icon: "dashboard" },
+  { href: "/proyectos", label: "Proyectos", icon: "projects" },
+  { href: "/clientes", label: "Clientes", icon: "clients" },
+  { href: "/materiales", label: "Lista de Materiales", icon: "materials" },
+  { href: "/cotizador", label: "Cotizador", icon: "quotes" },
+  { href: "/optimizador", label: "Smart Optimizer", icon: "optimizer" },
+  { href: "/finanzas", label: "Finanzas", icon: "finance" },
+  { href: "/proveedores", label: "Proveedores", icon: "suppliers" },
+  { href: "/papelera", label: "Papelera de Reciclaje", icon: "trash" },
 ];
 
 const STORAGE_KEY = "studio360.sidebarCollapsed";
@@ -27,7 +39,11 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
 
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
+      const stored = localStorage.getItem(STORAGE_KEY);
+      // Sin preferencia guardada: en tablet (< 1024 px) parte contraído.
+      setCollapsed(
+        stored === null ? window.innerWidth < 1024 : stored === "1",
+      );
     } catch {
       /* ignore */
     }
@@ -48,13 +64,13 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
 
   return (
     <div
-      className={`relative z-30 flex h-full shrink-0 transition-[width] duration-200 ${
-        collapsed ? "w-[72px]" : "w-60"
-      } ${ready ? "" : "w-60"}`}
+      className={`relative z-30 hidden h-full shrink-0 md:flex transition-[width] duration-200 ${
+        collapsed ? "w-[76px]" : "w-64"
+      } ${ready ? "" : "w-64"}`}
     >
-      <aside className="flex h-full w-full flex-col overflow-y-auto overflow-x-hidden border-r border-border bg-sidebar">
+      <aside className="flex h-full w-full flex-col overflow-y-auto overflow-x-hidden bg-sidebar shadow-card">
         <div
-          className={`flex items-center py-4 ${collapsed ? "justify-center px-2" : "px-4"}`}
+          className={`flex items-center py-6 ${collapsed ? "justify-center px-2" : "px-6"}`}
         >
           <Link
             href="/"
@@ -71,7 +87,7 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
         </div>
 
       <nav
-        className={`flex flex-1 flex-col gap-1 pb-4 ${collapsed ? "px-2" : "px-3"}`}
+        className={`flex flex-1 flex-col gap-1 pb-4 ${collapsed ? "px-2" : "px-4"}`}
       >
         {NAV.map((item) => {
           const active =
@@ -83,22 +99,37 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
               key={item.href}
               href={item.href}
               title={item.label}
-              className={`flex items-center rounded-full text-sm transition ${
-                collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-4 py-2.5"
+              className={`flex items-center rounded-lg text-sm font-medium transition ${
+                collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3.5 py-2.5"
               } ${
                 active
-                  ? "bg-primary-soft font-medium text-primary-text"
-                  : "text-muted-strong hover:bg-hover"
+                  ? "bg-brand text-white shadow-sm"
+                  : "text-muted hover:bg-hover hover:text-primary-text"
               }`}
             >
-              <span className="w-4 text-center text-xs opacity-70">
-                {item.icon}
-              </span>
-              {!collapsed ? item.label : null}
+              <NavIcon name={item.icon} />
+              {!collapsed ? (
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              ) : null}
+              {!collapsed && active ? <ChevronIcon direction="right" /> : null}
             </Link>
           );
         })}
       </nav>
+
+      <div className={`pb-3 ${collapsed ? "px-2" : "px-4"}`}>
+        <Link
+          href="/leads/nuevo"
+          title="Nuevo Lead / Proyecto"
+          aria-label="Nuevo Lead / Proyecto"
+          className={`flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#c58af0] to-[#4623e9] text-sm font-medium text-white shadow-sm transition hover:brightness-110 ${
+            collapsed ? "h-11 w-11 mx-auto" : "px-4 py-3.5"
+          }`}
+        >
+          <PlusIcon />
+          {!collapsed ? <span>Nuevo Lead / Proyecto</span> : null}
+        </Link>
+      </div>
 
       <div className={`pb-2 ${collapsed ? "px-2" : "px-3"}`}>
         <div
@@ -122,12 +153,12 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
       </div>
 
       <div
-        className={`border-t border-border p-3 ${collapsed ? "px-2" : ""}`}
+        className={`border-t border-border p-3 ${collapsed ? "px-2" : "px-4"}`}
       >
         <button
           type="button"
           onClick={toggleTheme}
-          className={`flex w-full items-center rounded-full px-3 py-2 text-sm text-muted-strong transition hover:bg-hover ${
+          className={`flex w-full items-center rounded-lg px-3 py-2 text-sm text-muted-strong transition hover:bg-hover ${
             collapsed ? "justify-center px-0" : "gap-2.5"
           }`}
           aria-label={
@@ -147,7 +178,7 @@ export function Sidebar({ driveUrl }: { driveUrl: string }) {
       <button
         type="button"
         onClick={toggleCollapsed}
-        className="absolute top-8 right-0 z-40 flex h-7 w-7 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-[#1a73e8] text-white shadow-md ring-2 ring-background transition hover:bg-[#1765cc]"
+        className="absolute top-8 right-0 z-40 flex h-7 w-7 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-brand text-white shadow-md ring-2 ring-background transition hover:bg-brand-hover"
         aria-label={collapsed ? "Mostrar menú" : "Ocultar menú"}
         title={collapsed ? "Mostrar menú" : "Ocultar menú"}
       >
@@ -180,7 +211,7 @@ function ShortcutLink({
   );
 }
 
-function DriveIcon() {
+export function DriveIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 87.3 78" aria-hidden>
       <path
@@ -211,7 +242,7 @@ function DriveIcon() {
   );
 }
 
-function TasksIcon() {
+export function TasksIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
       <path
@@ -227,7 +258,7 @@ function TasksIcon() {
   );
 }
 
-function CalendarIcon() {
+export function CalendarIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
       <rect x="3" y="4" width="18" height="17" rx="2.5" fill="#ffffff" />
@@ -279,7 +310,7 @@ function ChevronIcon({ direction }: { direction: "left" | "right" }) {
   );
 }
 
-function MoonIcon() {
+export function MoonIcon() {
   return (
     <svg
       width="18"
@@ -294,7 +325,7 @@ function MoonIcon() {
   );
 }
 
-function SunIcon() {
+export function SunIcon() {
   return (
     <svg
       width="18"
@@ -309,6 +340,100 @@ function SunIcon() {
     >
       <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+export function PlusIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+const NAV_ICON_PATHS: Record<NavIconName, React.ReactNode> = {
+  optimizer: (
+    <>
+      <path d="M3 17 17 3l4 4L7 21Z" />
+      <path d="M7 13l2 2M10 10l2 2M13 7l2 2" />
+    </>
+  ),
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="2" />
+      <rect x="14" y="3" width="7" height="7" rx="2" />
+      <rect x="3" y="14" width="7" height="7" rx="2" />
+      <rect x="14" y="14" width="7" height="7" rx="2" />
+    </>
+  ),
+  projects: (
+    <>
+      <rect x="3" y="4" width="5" height="16" rx="1.5" />
+      <rect x="10" y="4" width="5" height="11" rx="1.5" />
+      <rect x="17" y="4" width="4" height="7" rx="1.5" />
+    </>
+  ),
+  clients: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" />
+      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.4 3.5 5.2" />
+    </>
+  ),
+  materials: (
+    <>
+      <path d="M4 7l8-4 8 4-8 4-8-4z" />
+      <path d="M4 7v10l8 4 8-4V7" />
+      <path d="M12 11v10" />
+    </>
+  ),
+  quotes: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
+  finance: (
+    <>
+      <path d="M3 20h18" />
+      <path d="M6 16v-5M10 16V8M14 16v-3M18 16V5" />
+    </>
+  ),
+  suppliers: (
+    <>
+      <path d="M2 7h11v9H2zM13 10h4l3 3v3h-7" />
+      <circle cx="6" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </>
+  ),
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+};
+
+export function NavIcon({ name }: { name: NavIconName }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0"
+    >
+      {NAV_ICON_PATHS[name]}
     </svg>
   );
 }

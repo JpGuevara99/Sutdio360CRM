@@ -6,6 +6,7 @@ import type {
   CompanySettings,
   Project,
   QuoteWithLines,
+  RoofDraftSnapshot,
 } from "@/lib/crm/types";
 import {
   MATERIAL_UNIT_LABELS,
@@ -32,6 +33,7 @@ import {
   formatCompanyFooter,
 } from "@/lib/crm/company";
 import { formatInTimeZone } from "date-fns-tz";
+import { drawRoofAnnex } from "@/lib/crm/roof-draft-pdf";
 
 export { groupQuoteLinesByCategory } from "@/lib/crm/quote-groups";
 
@@ -77,7 +79,7 @@ function shortUnit(unit: keyof typeof MATERIAL_UNIT_LABELS): string {
   return match?.[1] ?? unit.toLowerCase();
 }
 
-function pdfSafe(text: string) {
+export function pdfSafe(text: string) {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -87,7 +89,7 @@ function pdfSafe(text: string) {
     .replace(/[‘’]/g, "'");
 }
 
-function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
+export function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
   const safe = pdfSafe(text);
   if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
   let value = safe;
@@ -100,7 +102,7 @@ function clipText(font: PDFFont, text: string, size: number, maxWidth: number) {
   return `${value}...`;
 }
 
-function wrapPdfText(
+export function wrapPdfText(
   font: PDFFont,
   text: string,
   size: number,
@@ -130,7 +132,7 @@ function wrapPdfText(
   return lines.length ? lines : [""];
 }
 
-async function embedBrandLogo(pdf: PDFDocument) {
+export async function embedBrandLogo(pdf: PDFDocument) {
   try {
     const logoPath = path.join(
       process.cwd(),
@@ -151,6 +153,20 @@ export async function buildQuotePdfBuffer(options: {
   client: Client;
   companySettings?: Pick<CompanySettings, "commercialAddress" | "phone"> | null;
   variant?: QuoteDocumentVariant;
+  /** Anexos del Smart Optimizer (esquema + resumen de compra) */
+  roofAnnexes?: Array<{
+    title: string;
+    snapshot: RoofDraftSnapshot;
+    showCosts: boolean;
+    showScheme: boolean;
+    showMaterials: boolean;
+  }>;
+  /** Imágenes adjuntas (renders, fotos): van en páginas propias al final */
+  images?: Array<{
+    caption: string;
+    mimeType: "image/jpeg" | "image/png";
+    dataBase64: string;
+  }>;
 }): Promise<Buffer> {
   const {
     quote,
@@ -158,6 +174,8 @@ export async function buildQuotePdfBuffer(options: {
     client,
     companySettings = null,
     variant = "simple",
+    roofAnnexes = [],
+    images = [],
   } = options;
   const detailed = variant === "detailed";
   const pdf = await PDFDocument.create();
@@ -879,6 +897,153 @@ export async function buildQuotePdfBuffer(options: {
   y -= bannerH + 14;
   drawFooter();
 
+  for (const annex of roofAnnexes) {
+    page = pdf.addPage([PAGE_W, PAGE_H]);
+    drawRoofAnnex({
+      page,
+      font,
+      fontBold,
+      left: MARGIN,
+      width: CONTENT_W,
+      top: PAGE_H - MARGIN,
+      title: annex.title,
+      snapshot: annex.snapshot,
+      showCosts: annex.showCosts,
+      showScheme: annex.showScheme,
+      showMaterials: annex.showMaterials,
+    });
+    drawFooter();
+  }
+
+  await drawImagePages();
+
   const bytes = await pdf.save();
   return Buffer.from(bytes);
+
+  /**
+   * Páginas de imágenes, con el mismo encabezado (logo + fecha) y pie que la
+   * cotización. Una imagen sola usa la página completa; si hay más, caben dos
+   * por página.
+   */
+  async function drawImagePages() {
+    const embedded: Array<{ image: Awaited<ReturnType<typeof pdf.embedJpg>>; caption: string }> = [];
+    for (const item of images) {
+      try {
+        const bytes = Buffer.from(item.dataBase64, "base64");
+        const image =
+          item.mimeType === "image/png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+        embedded.push({ image, caption: item.caption.trim() });
+      } catch (error) {
+        console.error("No se pudo incrustar una imagen de la cotización", error);
+      }
+    }
+    if (embedded.length === 0) return;
+
+    const bottom = footerReserve + 12;
+    const captionSize = 9;
+    const captionLine = 12;
+    const gap = 18;
+
+    const startImagePage = () => {
+      page = pdf.addPage([PAGE_W, PAGE_H]);
+      y = PAGE_H - MARGIN;
+      const dateLabel = `Fecha: ${formatInTimeZone(quote.updatedAt, TZ, "dd-MM-yyyy")}`;
+      if (logo) {
+        const logoW = 110;
+        const logoH = (logo.height / logo.width) * logoW;
+        page.drawImage(logo, { x: MARGIN, y: y - logoH + 4, width: logoW, height: logoH });
+        page.drawText(dateLabel, {
+          x: PAGE_W - MARGIN - font.widthOfTextAtSize(dateLabel, 10),
+          y: y - 8,
+          size: 10,
+          font,
+          color: muted,
+        });
+        y -= Math.max(logoH, 24) + 12;
+      } else {
+        drawText("360 STUDIO", MARGIN, 14, true);
+        page.drawText(dateLabel, {
+          x: PAGE_W - MARGIN - font.widthOfTextAtSize(dateLabel, 10),
+          y,
+          size: 10,
+          font,
+          color: muted,
+        });
+        y -= 24;
+      }
+      page.drawText("IMAGENES DE REFERENCIA", {
+        x: MARGIN,
+        y,
+        size: 8,
+        font: fontBold,
+        color: muted,
+      });
+      y -= 15;
+      const ref = [
+        quote.quoteCode ? `Cotizacion #${quote.quoteCode}` : "Cotizacion",
+        formatEntityCode(project.publicCode),
+        clientFullName(client),
+      ].join(" · ");
+      page.drawText(clipText(fontBold, ref, 11, CONTENT_W), {
+        x: MARGIN,
+        y,
+        size: 11,
+        font: fontBold,
+        color: ink,
+      });
+      y -= 8;
+      page.drawLine({
+        start: { x: MARGIN, y },
+        end: { x: PAGE_W - MARGIN, y },
+        thickness: 0.5,
+        color: line,
+      });
+      y -= 16;
+      drawFooter();
+    };
+
+    startImagePage();
+    // Alto útil de una página de imágenes (bajo el encabezado, sobre el pie).
+    const areaH = y - bottom;
+    const perPage = embedded.length === 1 ? 1 : 2;
+
+    for (const { image, caption } of embedded) {
+      const captionLines = caption ? wrapPdfText(font, caption, captionSize, CONTENT_W) : [];
+      const captionH = captionLines.length ? 6 + captionLines.length * captionLine : 0;
+      const slotH = (areaH - gap * (perPage - 1)) / perPage;
+      const maxImgH = Math.max(80, slotH - captionH);
+      const scale = Math.min(CONTENT_W / image.width, maxImgH / image.height);
+      const w = image.width * scale;
+      const h = image.height * scale;
+      if (y - h - captionH < bottom) startImagePage();
+
+      const x = MARGIN + (CONTENT_W - w) / 2;
+      page.drawImage(image, { x, y: y - h, width: w, height: h });
+      page.drawRectangle({
+        x,
+        y: y - h,
+        width: w,
+        height: h,
+        borderColor: line,
+        borderWidth: 0.5,
+      });
+      y -= h;
+      if (captionLines.length) {
+        y -= 6;
+        for (const text of captionLines) {
+          y -= captionLine - 3;
+          const tw = font.widthOfTextAtSize(text, captionSize);
+          page.drawText(text, {
+            x: MARGIN + (CONTENT_W - tw) / 2,
+            y,
+            size: captionSize,
+            font,
+            color: muted,
+          });
+          y -= 3;
+        }
+      }
+      y -= gap;
+    }
+  }
 }

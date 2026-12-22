@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { ClientMergeWizard } from "@/components/crm/ClientMergeWizard";
 import { NewClientButton } from "@/components/crm/NewClientButton";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { entityCodeSearchText } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type { ClientWithProjects } from "@/lib/crm/types";
 
 export function ClientsIndexClient({
@@ -24,8 +25,7 @@ export function ClientsIndexClient({
     if (!q) return clients;
     return clients.filter((client) => {
       const hay = [
-        client.leadCode,
-        formatEntityCode(client.leadCode),
+        entityCodeSearchText(client.leadCode),
         client.firstName,
         client.lastName,
         clientFullName(client),
@@ -42,7 +42,7 @@ export function ClientsIndexClient({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <label className="relative min-w-0 max-w-sm flex-1">
+        <label className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-auto">
           <span className="sr-only">Buscar clientes</span>
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input
@@ -72,7 +72,6 @@ export function ClientsIndexClient({
             <thead className="sticky top-0 z-10 bg-surface-muted text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Cliente</th>
-                <th className="px-4 py-3 font-medium">Nombre</th>
                 <th className="px-4 py-3 font-medium">Contacto</th>
                 <th className="px-4 py-3 font-medium">Dirección</th>
                 <th className="px-4 py-3 font-medium">Proyectos</th>
@@ -82,20 +81,15 @@ export function ClientsIndexClient({
               {filtered.map((client) => (
                 <tr key={client.id} className="hover:bg-surface-muted">
                   <td className="px-4 py-3">
-                    <Link
-                      href={`/clientes/${client.id}`}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {formatEntityCode(client.leadCode)}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/clientes/${client.id}`}
-                      className="text-primary hover:underline"
-                    >
-                      {clientFullName(client)}
-                    </Link>
+                    <span className="flex items-center gap-2">
+                      <Link
+                        href={`/clientes/${client.id}`}
+                        className="font-medium text-foreground hover:text-primary-text hover:underline"
+                      >
+                        {clientFullName(client) || "Sin nombre"}
+                      </Link>
+                      <EntityCode code={client.leadCode} />
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-muted-strong">
                     <div>{client.email ?? "—"}</div>

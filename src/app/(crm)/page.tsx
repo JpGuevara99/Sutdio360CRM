@@ -7,6 +7,7 @@ import {
   buildDashboardMetrics,
   countProjectsWithStatus,
   loadDashboardQuotes,
+  buildRecentProjects,
 } from "@/lib/crm/dashboard-metrics";
 import { resolveQuoteCosts } from "@/lib/crm/quote-costs";
 import { requirePageSession } from "@/lib/auth/require-page-session";
@@ -58,20 +59,13 @@ export default async function DashboardPage() {
 
   const initial = {
     metrics,
-    recentProjects: projects.slice(0, 10).map((p) => ({
-      id: p.id,
-      publicCode: p.publicCode,
-      status: p.status,
-      clientName: `${p.client.firstName} ${p.client.lastName}`.trim(),
-      address: p.client.address,
-      visitAt: p.visits[0]?.scheduledAt?.toISOString() ?? null,
-    })),
+    recentProjects: buildRecentProjects(projects),
   };
 
   return (
     <>
       <TopBar title="Dashboard CRM" />
-      <PageBody fill>
+      <PageBody>
         <DashboardClient
           usingFirestore={usingFirestore()}
           initial={initial}

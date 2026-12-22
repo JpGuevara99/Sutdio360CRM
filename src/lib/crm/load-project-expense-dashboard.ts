@@ -17,9 +17,10 @@ export async function loadProjectExpenseDashboard(input: {
   query?: string;
   granularity?: ExpenseGranularity;
 }) {
-  const [projects, expenses, stages] = await Promise.all([
+  const [projects, expenses, payments, stages] = await Promise.all([
     db.listProjects(),
     db.listAllProjectExpenses(),
+    db.listAllProjectPayments(),
     db.listPipelineStages(),
   ]);
 
@@ -70,6 +71,7 @@ export async function loadProjectExpenseDashboard(input: {
   return buildExpenseDashboard({
     projects,
     expenses,
+    payments,
     executionProjects,
     approvedBudgetByProject,
     ...input,

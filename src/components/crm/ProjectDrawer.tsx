@@ -1,23 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { UserIcon } from "@/components/crm/UserIcon";
 import { useEffect, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
+import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
+import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
+import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import {
   FollowUpControls,
   type FollowUpState,
 } from "@/components/crm/FollowUpControls";
 import { VISIT_SOURCE_LABELS, clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  formatEntityCode,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type {
   Client,
   FileRef,
   FollowUpSettings,
   PipelineStage,
+  ProjectClosingOutcome,
   ProjectStatus,
   Visit,
   VisitSource,
@@ -36,6 +47,10 @@ type ProjectDetail = {
   followUpLastAt: string | null;
   followUpNextNumber: number | null;
   followUpNextAt: string | null;
+  closedAt: string | null;
+  closingOutcome: ProjectClosingOutcome | null;
+  closedAmount: number | null;
+  closedQuoteId: string | null;
   client: Client;
   files: FileRef[];
   projectNotes: Array<{
@@ -103,6 +118,10 @@ export function ProjectDrawer({
           followUpLastAt?: string | Date | null;
           followUpNextNumber?: number | null;
           followUpNextAt?: string | Date | null;
+          closedAt?: string | Date | null;
+          closingOutcome?: ProjectClosingOutcome | null;
+          closedAmount?: number | null;
+          closedQuoteId?: string | null;
           client: Client;
           files?: FileRef[];
           projectNotes?: Array<{
@@ -146,6 +165,12 @@ export function ProjectDrawer({
             ? nextAt
             : new Date(nextAt).toISOString()
           : null,
+        closedAt: data.project.closedAt
+          ? new Date(data.project.closedAt).toISOString()
+          : null,
+        closingOutcome: data.project.closingOutcome ?? null,
+        closedAmount: data.project.closedAmount ?? null,
+        closedQuoteId: data.project.closedQuoteId ?? null,
         client: data.project.client,
         files: data.project.files ?? [],
         projectNotes: (data.project.projectNotes ?? []).map((n) => ({
@@ -250,8 +275,16 @@ export function ProjectDrawer({
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
               Proyecto
             </p>
-            <h2 className="truncate text-lg font-semibold text-foreground">
-              {project ? formatEntityCode(project.publicCode) : "Cargando…"}
+            <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+              <span className="truncate">
+                {project
+                  ? projectDisplayName({
+                      title: project.title,
+                      address: project.client.address,
+                    })
+                  : "Cargando…"}
+              </span>
+              {project ? <EntityCode code={project.publicCode} /> : null}
             </h2>
           </div>
           <button
@@ -278,9 +311,17 @@ export function ProjectDrawer({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={project.status} />
-                <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text">
-                  {formatEntityCode(project.client.leadCode)}
-                </span>
+                <Link
+                  href={`/clientes/${project.client.id}`}
+                  title={`Ir a la ficha del cliente · ${formatEntityCode(project.client.leadCode)}`}
+                  className="inline-flex items-center gap-1 rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-text transition hover:ring-1 hover:ring-primary"
+                >
+                  <UserIcon size={12} />
+                  {clientFullName(project.client)}
+                  <span className="font-semibold opacity-70">
+                    {shortEntityCode(project.client.leadCode)}
+                  </span>
+                </Link>
                 <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-900">
                   Seg. {project.followUpCount}/{followUpSettings.count}
                 </span>
@@ -339,6 +380,53 @@ export function ProjectDrawer({
                 />
               </section>
 
+              {project.closedAt ? (
+                <section className="space-y-2 text-sm">
+                  <h3 className="font-medium text-foreground">Cierre</h3>
+                  <dl className="space-y-1.5 text-muted-strong">
+                    <Row
+                      label="Conclusión"
+                      value={
+                        project.closingOutcome === "APROBADO"
+                          ? "Aprobado"
+                          : project.closingOutcome === "RECHAZADO"
+                            ? "Rechazado"
+                            : "—"
+                      }
+                    />
+                    <Row
+                      label="Fecha"
+                      value={formatInTimeZone(
+                        new Date(project.closedAt),
+                        TZ,
+                        "dd/MM/yyyy",
+                      )}
+                    />
+                  </dl>
+                  <ClosedAmountEditor
+                    key={project.id}
+                    projectId={project.id}
+                    closedAmount={project.closedAmount}
+                    closedQuoteId={project.closedQuoteId}
+                    label="Monto"
+                    gridClassName="grid-cols-[88px_1fr]"
+                    onSaved={(amount) =>
+                      setProject((p) =>
+                        p ? { ...p, closedAmount: amount } : p,
+                      )
+                    }
+                  />
+                </section>
+              ) : null}
+
+              <section>
+                <ProjectExpensesPanel
+                  key={project.id}
+                  projectId={project.id}
+                  compact
+                />
+              </section>
+
               <section className="space-y-2 text-sm">
                 <h3 className="font-medium text-foreground">Cliente</h3>
                 <dl className="space-y-1.5 text-muted-strong">
@@ -386,11 +474,22 @@ export function ProjectDrawer({
 
               <ProjectDrawerQuotes key={project.id} projectId={project.id} />
 
+              <ProjectRoofDraftsSection key={`roof-${project.id}`} projectId={project.id} compact />
+
               <section className="space-y-2">
                 <ProjectNotesPanel
                   key={project.id}
                   projectId={project.id}
                   initialNotes={project.projectNotes}
+                  compact
+                />
+              </section>
+
+              <section>
+                <ProjectHistoryPanel
+                  key={project.id}
+                  projectId={project.id}
+                  publicCode={project.publicCode}
                   compact
                 />
               </section>
@@ -439,6 +538,16 @@ export function ProjectDrawer({
                   className="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2.5 text-sm font-medium text-primary-text transition hover:bg-primary-soft"
                 >
                   <span>Ver ficha completa</span>
+                  <span aria-hidden>→</span>
+                </Link>
+                <Link
+                  href={`/clientes/${project.client.id}`}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm text-foreground transition hover:border-primary hover:bg-primary-soft/40"
+                >
+                  <span className="flex items-center gap-2">
+                    <UserIcon />
+                    Ver ficha del cliente
+                  </span>
                   <span aria-hidden>→</span>
                 </Link>
               </div>

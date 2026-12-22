@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { notifyClientMatchReviews } from "@/components/crm/ClientMatchReviewHost";
 import { clientFullName } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { entityCodeSearchText } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type { ClientWithProjects } from "@/lib/crm/types";
 
 export type ProjectCreateMode = "new-client" | "existing-client";
@@ -80,7 +81,7 @@ export function ProjectCreateForm({
     if (!q) return clients;
     return clients.filter((client) =>
       [
-        formatEntityCode(client.leadCode),
+        entityCodeSearchText(client.leadCode),
         clientFullName(client),
         client.phone ?? "",
         client.email ?? "",
@@ -214,11 +215,9 @@ export function ProjectCreateForm({
         <div className="space-y-3">
           {selectedClient ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary bg-primary-soft/40 px-3 py-2">
-              <p className="text-sm text-foreground">
-                <span className="font-medium">
-                  {formatEntityCode(selectedClient.leadCode)}
-                </span>{" "}
-                · {clientFullName(selectedClient)}
+              <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                {clientFullName(selectedClient)}
+                <EntityCode code={selectedClient.leadCode} />
               </p>
               <button
                 type="button"
@@ -237,7 +236,7 @@ export function ProjectCreateForm({
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
               />
               {clientsError ? (
-                <p className="text-sm text-[#d93025]">{clientsError}</p>
+                <p className="text-sm text-danger">{clientsError}</p>
               ) : !clients ? (
                 <p className="py-6 text-center text-sm text-muted">
                   Cargando clientes…
@@ -255,11 +254,9 @@ export function ProjectCreateForm({
                       onClick={() => setSelectedClientId(client.id)}
                       className="rounded-xl border border-border bg-surface p-3 text-left transition hover:border-primary hover:bg-primary-soft/30"
                     >
-                      <p className="text-xs font-medium uppercase tracking-wide text-primary">
-                        {formatEntityCode(client.leadCode)}
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-foreground">
-                        {clientFullName(client)}
+                      <p className="flex items-start justify-between gap-2 text-sm font-semibold text-foreground">
+                        <span>{clientFullName(client)}</span>
+                        <EntityCode code={client.leadCode} />
                       </p>
                       <p className="mt-1 truncate text-xs text-muted">
                         {client.phone ?? "Sin teléfono"}
@@ -347,7 +344,7 @@ export function ProjectCreateForm({
         />
       </label>
 
-      {error ? <p className="text-sm text-[#d93025]">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex justify-end gap-2">
         {onCancel ? (
@@ -363,7 +360,7 @@ export function ProjectCreateForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-60"
         >
           {busy ? "Creando…" : "Crear proyecto"}
         </button>

@@ -2,24 +2,39 @@
 
 import { useMemo, useState } from "react";
 import { MaterialQuickEditorModal } from "@/components/crm/MaterialQuickEditorModal";
+import { PencilIcon } from "@/components/crm/LineIcons";
 import type { Material, MaterialCategory } from "@/lib/crm/types";
+import type { MaterialPriceOption } from "@/lib/crm/supplier-prices";
 import { MATERIAL_UNIT_LABELS, formatClp } from "@/lib/crm/labels";
 
 export function MaterialPickerModal({
   materials,
-  categories,
+  categories: initialCategories,
   excludeIds,
   onClose,
   onAccept,
   onMaterialSaved,
+  onCategoryCreated,
+  priceOptions,
 }: {
   materials: Material[];
   categories: MaterialCategory[];
   excludeIds: Set<string>;
   onClose: () => void;
-  onAccept: (materialIds: string[]) => Promise<void> | void;
+  /** Segundo argumento: precio elegido por material (si se eligió otro) */
+  onAccept: (
+    materialIds: string[],
+    unitCosts: Record<string, number>,
+  ) => Promise<void> | void;
   onMaterialSaved?: (material: Material) => void;
+  onCategoryCreated?: (category: MaterialCategory) => void;
+  /** Precios por proveedor de cada material (además del de la lista) */
+  priceOptions?: Record<string, MaterialPriceOption[]>;
 }) {
+  /** Opción de precio elegida por material ("list" o id del precio) */
+  /** Incluye las categorías creadas desde "Nuevo material" */
+  const [categories, setCategories] = useState(initialCategories);
+  const [priceChoice, setPriceChoice] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -66,7 +81,15 @@ export function MaterialPickerModal({
     setBusy(true);
     setError(null);
     try {
-      await onAccept([...selected]);
+      const unitCosts: Record<string, number> = {};
+      for (const id of selected) {
+        const key = priceChoice[id];
+        const option = key
+          ? priceOptions?.[id]?.find((o) => o.key === key)
+          : undefined;
+        if (option && option.key !== "list") unitCosts[id] = option.price;
+      }
+      await onAccept([...selected], unitCosts);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron agregar");
@@ -77,15 +100,15 @@ export function MaterialPickerModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
         <button
           type="button"
           className="absolute inset-0 bg-black/35"
           aria-label="Cerrar"
           onClick={onClose}
         />
-        <div className="relative z-10 flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-border bg-surface shadow-xl">
-          <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="modal-sheet relative z-10 flex h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl border border-border bg-surface shadow-xl sm:h-auto sm:max-h-[85vh] sm:rounded-xl">
+          <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
             <div>
               <h3 className="text-base font-semibold text-foreground">
                 Añadir materiales
@@ -97,23 +120,24 @@ export function MaterialPickerModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full px-2 text-lg text-muted hover:bg-hover"
+              aria-label="Cerrar"
+              className="-mr-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-lg text-muted hover:bg-hover"
             >
               ×
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3">
+          <div className="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar material…"
-              className="min-w-[180px] flex-1 rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
+              className="min-w-0 basis-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary sm:min-w-[180px] sm:flex-1 sm:basis-auto"
             />
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary"
+              className="min-w-0 flex-1 rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary sm:flex-none"
             >
               <option value="all">Todas las categorías</option>
               {categories.map((c) => (
@@ -142,13 +166,13 @@ export function MaterialPickerModal({
                   const checked = selected.has(m.id);
                   return (
                     <li key={m.id}>
-                      <div className="flex items-start gap-2 px-3 py-2.5 hover:bg-surface-muted">
+                      <div className="flex flex-wrap items-start gap-2 px-3 py-2.5 hover:bg-surface-muted sm:flex-nowrap">
                         <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggle(m.id)}
-                            className="mt-1 accent-[#1a73e8]"
+                            className="mt-1 accent-brand"
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-foreground">
@@ -158,17 +182,40 @@ export function MaterialPickerModal({
                               {catName(m.categoryId)} ·{" "}
                               {MATERIAL_UNIT_LABELS[m.unit]} ·{" "}
                               {formatClp(m.costPrice)}
+                              {(priceOptions?.[m.id]?.length ?? 0) > 1
+                                ? ` · ${(priceOptions?.[m.id]?.length ?? 1) - 1} precio${(priceOptions?.[m.id]?.length ?? 1) - 1 === 1 ? "" : "s"} de proveedor`
+                                : ""}
                             </span>
                           </span>
                         </label>
+                        {checked && (priceOptions?.[m.id]?.length ?? 0) > 1 ? (
+                          <select
+                            value={priceChoice[m.id] ?? "list"}
+                            onChange={(e) =>
+                              setPriceChoice((prev) => ({
+                                ...prev,
+                                [m.id]: e.target.value,
+                              }))
+                            }
+                            aria-label={`Precio para ${m.name}`}
+                            title="Precio a usar en la cotización"
+                            className="order-last ml-8 w-[calc(100%-2rem)] rounded-lg border border-border bg-surface px-2 py-1 text-xs outline-none focus:border-primary sm:order-none sm:ml-0 sm:w-auto sm:max-w-[210px] sm:shrink-0"
+                          >
+                            {priceOptions?.[m.id]?.map((o) => (
+                              <option key={o.key} value={o.key}>
+                                {o.label}: {formatClp(o.price)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
                         <button
                           type="button"
                           title="Editar material"
                           aria-label={`Editar ${m.name}`}
                           onClick={() => setEditorMaterial(m)}
-                          className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-strong hover:border-primary hover:bg-primary-soft/30 hover:text-foreground"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-strong hover:border-primary hover:bg-primary-soft/30 hover:text-foreground"
                         >
-                          Editar
+                          <PencilIcon size={14} />
                         </button>
                       </div>
                     </li>
@@ -182,7 +229,7 @@ export function MaterialPickerModal({
             <p className="px-5 text-xs text-danger">{error}</p>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-5 sm:py-4">
             <p className="text-xs text-muted">
               {selected.size} seleccionado{selected.size === 1 ? "" : "s"}
             </p>
@@ -198,7 +245,7 @@ export function MaterialPickerModal({
                 type="button"
                 disabled={busy || selected.size === 0}
                 onClick={() => void accept()}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 {busy ? "Agregando…" : "Aceptar"}
               </button>
@@ -213,6 +260,12 @@ export function MaterialPickerModal({
           categories={categories}
           onClose={() => setEditorMaterial(null)}
           onSaved={handleMaterialSaved}
+          onCategoryCreated={(category) => {
+            setCategories((list) =>
+              list.some((c) => c.id === category.id) ? list : [...list, category],
+            );
+            onCategoryCreated?.(category);
+          }}
         />
       ) : null}
     </>

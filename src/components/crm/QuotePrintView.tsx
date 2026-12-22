@@ -23,6 +23,10 @@ import { groupQuoteLinesByCategory } from "@/lib/crm/quote-groups";
 import { formatCompanyFooter } from "@/lib/crm/company";
 import { formatEntityCode } from "@/lib/crm/project-codes";
 import { QuoteObservationsBanner } from "@/components/crm/QuoteObservationsBanner";
+import { QuoteRoofAnnexView } from "@/components/crm/QuoteRoofAnnexView";
+import type { QuoteRoofAnnex } from "@/lib/crm/quote-roof-annexes";
+import { QuoteImagesPrintSection } from "@/components/crm/QuoteImagesPrintSection";
+import type { SerializedQuoteImage } from "@/lib/crm/quote-images";
 import type {
   Client,
   CompanySettings,
@@ -62,6 +66,8 @@ export function QuotePrintView({
   companySettings = null,
   entryFrom = "proyecto",
   variant = "simple",
+  roofAnnexes = [],
+  images = [],
 }: {
   quote: QuoteWithLines;
   project: Project;
@@ -72,6 +78,8 @@ export function QuotePrintView({
   > | null;
   entryFrom?: "cotizador" | "proyecto";
   variant?: QuoteDocumentVariant;
+  roofAnnexes?: QuoteRoofAnnex[];
+  images?: SerializedQuoteImage[];
 }) {
   const detailed = variant === "detailed";
   const [downloading, setDownloading] = useState(false);
@@ -224,7 +232,7 @@ export function QuotePrintView({
           <button
             type="button"
             onClick={() => openDriveConfirm("download-and-upload")}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             Descargar y subir al Drive
           </button>
@@ -234,7 +242,7 @@ export function QuotePrintView({
             {detailed ? "Presupuesto detallado" : "Presupuesto sin detalles"}
           </p>
           {message ? (
-            <p className="text-sm text-[#137333]">{message}</p>
+            <p className="text-sm text-success">{message}</p>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
@@ -253,7 +261,7 @@ export function QuotePrintView({
               src="/brand/studio360-logo.png"
               alt="360studio"
               width={220}
-              height={72}
+              height={74}
               className="h-12 w-auto object-contain object-left"
             />
             <dl className="mt-4 space-y-1 text-[15px] leading-snug">
@@ -427,13 +435,19 @@ export function QuotePrintView({
             installmentInterestFree={Boolean(quote.installmentInterestFree)}
           />
 
+          {roofAnnexes.map((annex) => (
+            <QuoteRoofAnnexView key={annex.id} annex={annex} />
+          ))}
+
+          <QuoteImagesPrintSection images={images} />
+
           <footer className="mt-8 border-t border-neutral-300 pt-3 text-center text-[11px] leading-relaxed text-neutral-500">
             <p>{companyFooter}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/brand/studio360-logo.png"
               alt="360 Studio"
-              className="mx-auto mt-2.5 h-5 w-auto object-contain opacity-90"
+              className="mx-auto mt-2.5 h-6 w-auto object-contain opacity-90"
               draggable={false}
             />
           </footer>
@@ -477,7 +491,7 @@ export function QuotePrintView({
                     onClick={() =>
                       void exportToDrive(driveIntent === "download-and-upload")
                     }
-                    className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white"
                   >
                     Continuar
                   </button>
@@ -486,7 +500,7 @@ export function QuotePrintView({
             ) : null}
             {drivePhase === "uploading" ? (
               <div className="py-4 text-center">
-                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#1a73e8] border-t-transparent" />
+                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                 <p className="text-sm font-medium text-foreground">
                   Generando y subiendo PDF…
                 </p>
@@ -510,7 +524,7 @@ export function QuotePrintView({
                     href={driveFile.webViewLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="mb-4 inline-flex text-sm font-medium text-[#1a73e8] hover:underline"
+                    className="mb-4 inline-flex text-sm font-medium text-primary-text hover:underline"
                   >
                     Abrir en Drive
                   </a>
@@ -519,7 +533,7 @@ export function QuotePrintView({
                   <button
                     type="button"
                     onClick={() => setDrivePhase("idle")}
-                    className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white"
                   >
                     Cerrar
                   </button>

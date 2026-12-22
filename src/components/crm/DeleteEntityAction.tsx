@@ -60,7 +60,7 @@ export function DeleteEntityAction({
           setError(null);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[#d93025]/40 px-3 py-1.5 text-xs font-medium text-[#d93025] transition hover:bg-[#d93025]/10"
+        className="inline-flex items-center gap-1.5 rounded-full border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger transition hover:bg-danger-solid-hover/10"
       >
         <TrashIcon />
         Eliminar {noun}
@@ -89,12 +89,12 @@ export function DeleteEntityAction({
                 onChange={(e) => setWord(e.target.value)}
                 autoFocus
                 placeholder="eliminar"
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-[#d93025]"
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-danger"
               />
             </label>
 
             {error ? (
-              <p className="mt-3 text-sm text-[#d93025]">{error}</p>
+              <p className="mt-3 text-sm text-danger">{error}</p>
             ) : null}
 
             <div className="mt-5 flex justify-end gap-2">
@@ -110,7 +110,7 @@ export function DeleteEntityAction({
                 type="button"
                 onClick={() => void onDelete()}
                 disabled={busy || !ready}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b3261e] disabled:opacity-50"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white transition hover:bg-danger-solid-hover disabled:opacity-50"
               >
                 {busy ? "Eliminando…" : "Enviar a la papelera"}
               </button>

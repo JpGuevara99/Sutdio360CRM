@@ -4,7 +4,7 @@ import {
   quoteCostsFromLines,
 } from "@/lib/crm/quote-summary";
 import { clientFullName, formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { formatEntityCode, projectDisplayName } from "@/lib/crm/project-codes";
 import type {
   Client,
   Project,
@@ -19,6 +19,8 @@ export type DashboardQuoteItem = {
   quoteId: string;
   projectId: string;
   projectCode: string;
+  /** Nombre del proyecto (o su dirección), para mostrarlo como título. */
+  projectName: string;
   clientName: string;
   quoteCode: string | null;
   title: string;
@@ -99,6 +101,10 @@ function toItem(
     quoteId: quote.id,
     projectId: project.id,
     projectCode: formatEntityCode(project.publicCode),
+    projectName: projectDisplayName({
+      title: project.title,
+      address: client.address,
+    }),
     clientName: clientFullName(client),
     quoteCode: quote.quoteCode,
     title: quote.title,
@@ -374,4 +380,38 @@ export function formatDashboardAmount(amount: number): string {
 export function amountFromQuoteWithLines(quote: QuoteWithLines): number {
   return quoteAmount(quote, quote.costs ?? quoteCostsFromLines(quote.lines))
     .amount;
+}
+
+export type DashboardRecentProject = {
+  id: string;
+  publicCode: string;
+  projectName: string;
+  status: Project["status"];
+  clientName: string;
+  address: string | null;
+  visitAt: string | null;
+};
+
+/** Proyectos recientes del dashboard, con nombre del proyecto como título. */
+export function buildRecentProjects(
+  projects: Array<
+    Pick<Project, "id" | "publicCode" | "status" | "title"> & {
+      client: Pick<Client, "firstName" | "lastName" | "address">;
+      visits: Array<{ scheduledAt: Date | null }>;
+    }
+  >,
+  limit = 12,
+): DashboardRecentProject[] {
+  return projects.slice(0, limit).map((p) => ({
+    id: p.id,
+    publicCode: p.publicCode,
+    projectName: projectDisplayName({
+      title: p.title,
+      address: p.client.address,
+    }),
+    status: p.status,
+    clientName: clientFullName(p.client),
+    address: p.client.address,
+    visitAt: p.visits[0]?.scheduledAt?.toISOString() ?? null,
+  }));
 }

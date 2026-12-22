@@ -10,7 +10,27 @@ import {
   formatDecimalInput,
   parseDecimalNumber,
 } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
+import {
+  ExpenseAttachmentList,
+  ExpenseAttachmentPicker,
+  uploadExpenseAttachments,
+} from "@/components/crm/ExpenseAttachments";
+import { EntryTypeSwitch } from "@/components/crm/ProjectExpensesPanel";
+import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
+import { ProjectPaymentsSection } from "@/components/crm/ProjectPaymentsSection";
+import type { SerializedPayment } from "@/lib/crm/project-payments";
+import {
+  ListPagination,
+  ListSearchInput,
+  usePagination,
+} from "@/components/crm/ListPagination";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import type {
   ExpenseDashboard,
   ExpenseGranularity,
@@ -28,9 +48,7 @@ function todayInputValue(): string {
 
 function startOfWeekInputValue(): string {
   const now = new Date();
-  const zoned = new Date(
-    formatInTimeZone(now, TZ, "yyyy-MM-dd") + "T12:00:00",
-  );
+  const zoned = new Date(formatInTimeZone(now, TZ, "yyyy-MM-dd") + "T12:00:00");
   const day = zoned.getDay();
   const diff = day === 0 ? 6 : day - 1;
   zoned.setDate(zoned.getDate() - diff);
@@ -50,6 +68,7 @@ type ExpenseFormState = {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: string;
+  invoiceNumber: string;
 };
 
 function emptyExpenseForm(): ExpenseFormState {
@@ -58,6 +77,7 @@ function emptyExpenseForm(): ExpenseFormState {
     description: "",
     category: "OTROS",
     expenseDate: todayInputValue(),
+    invoiceNumber: "",
   };
 }
 
@@ -75,15 +95,17 @@ export function ProjectExpensesClient({
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addingFor, setAddingFor] = useState<string | "picker" | null>(null);
-  const [editingExpense, setEditingExpense] = useState<SerializedExpense | null>(
-    null,
-  );
+  const [editingExpense, setEditingExpense] =
+    useState<SerializedExpense | null>(null);
   const [deletingExpense, setDeletingExpense] =
     useState<SerializedExpense | null>(null);
   const [form, setForm] = useState<ExpenseFormState>(emptyExpenseForm());
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerProjectId, setPickerProjectId] = useState("");
+  const [purchaseOrderSignal, setPurchaseOrderSignal] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const eligibleProjects = [...data.rows, ...data.executionRows];
 
   const load = useCallback(async () => {
@@ -128,8 +150,28 @@ export function ProjectExpensesClient({
   const selectedExpenses = selectedId
     ? (data.expensesByProject[selectedId] ?? [])
     : [];
+  const selectedPayments = selectedId
+    ? (data.paymentsByProject?.[selectedId] ?? [])
+    : [];
 
   const maxBucket = Math.max(1, ...data.buckets.map((b) => b.amount));
+
+  const [closedQuery, setClosedQuery] = useState("");
+  const [executionQuery, setExecutionQuery] = useState("");
+  const filteredClosedRows = useMemo(
+    () => filterExpenseRows(data.rows, closedQuery),
+    [data.rows, closedQuery],
+  );
+  const filteredExecutionRows = useMemo(
+    () => filterExpenseRows(data.executionRows, executionQuery),
+    [data.executionRows, executionQuery],
+  );
+  const closedPagination = usePagination(filteredClosedRows, {
+    resetKey: closedQuery,
+  });
+  const executionPagination = usePagination(filteredExecutionRows, {
+    resetKey: executionQuery,
+  });
 
   function applyPreset(kind: "today" | "week" | "month" | "year") {
     setTo(todayInputValue());
@@ -141,24 +183,29 @@ export function ProjectExpensesClient({
 
   function openAdd(projectId: string | "picker") {
     setAddingFor(projectId);
+    setFiles([]);
     setEditingExpense(null);
     setForm(emptyExpenseForm());
     setFormError(null);
     setPickerProjectId(
-      projectId === "picker"
-        ? (eligibleProjects[0]?.projectId ?? "")
-        : "",
+      projectId === "picker" ? (eligibleProjects[0]?.projectId ?? "") : "",
     );
   }
 
   function openEdit(expense: SerializedExpense) {
     setEditingExpense(expense);
+    setFiles([]);
     setAddingFor(null);
     setForm({
       amount: formatDecimalInput(expense.amount, 2),
       description: expense.description,
       category: expense.category,
-      expenseDate: formatInTimeZone(new Date(expense.expenseDate), TZ, "yyyy-MM-dd"),
+      invoiceNumber: expense.invoiceNumber,
+      expenseDate: formatInTimeZone(
+        new Date(expense.expenseDate),
+        TZ,
+        "yyyy-MM-dd",
+      ),
     });
     setFormError(null);
   }
@@ -193,14 +240,24 @@ export function ProjectExpensesClient({
             description: form.description.trim(),
             category: form.category,
             expenseDate: form.expenseDate,
+            invoiceNumber: form.invoiceNumber.trim(),
           }),
         },
       );
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
+      const json = (await res.json()) as {
+        error?: string;
+        expense?: SerializedExpense;
+      };
+      if (!res.ok || !json.expense) {
         setFormError(json.error ?? "No se pudo guardar el gasto");
         return;
       }
+      if (files.length > 0) {
+        setAttachmentError(
+          await uploadExpenseAttachments(projectId, json.expense.id, files),
+        );
+      }
+      setFiles([]);
       setAddingFor(null);
       setEditingExpense(null);
       setSelectedId(projectId);
@@ -237,13 +294,25 @@ export function ProjectExpensesClient({
 
   return (
     <div className="space-y-5">
+      {attachmentError ? (
+        <p className="rounded-lg border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+          {attachmentError}{" "}
+          <button
+            type="button"
+            onClick={() => setAttachmentError(null)}
+            className="text-xs underline"
+          >
+            Cerrar
+          </button>
+        </p>
+      ) : null}
       {error ? (
         <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Proyectos concretados"
           value={String(data.projectCount)}
@@ -252,7 +321,22 @@ export function ProjectExpensesClient({
           label="Monto original"
           value={formatClp(data.originalAmount)}
         />
+        <StatCard
+          label="Pagos recibidos"
+          value={formatClp(data.paidAmount ?? 0)}
+          tone="good"
+        />
+        <StatCard
+          label="Por cobrar a clientes"
+          value={formatClp(data.pendingAmount ?? 0)}
+          tone={(data.pendingAmount ?? 0) > 0 ? "warn" : undefined}
+        />
         <StatCard label="Gastos" value={formatClp(data.expenseAmount)} />
+        <StatCard
+          label="Disponible (pagos − gastos)"
+          value={formatClp(data.availableAmount ?? 0)}
+          tone={(data.availableAmount ?? 0) >= 0 ? "good" : "bad"}
+        />
         <StatCard
           label="Resultado"
           value={formatClp(data.result)}
@@ -308,7 +392,7 @@ export function ProjectExpensesClient({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Código o cliente…"
+              placeholder="Proyecto, cliente o código…"
               className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
             />
           </label>
@@ -329,7 +413,7 @@ export function ProjectExpensesClient({
           <button
             type="button"
             onClick={() => openAdd("picker")}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
           >
             + Agregar gasto
           </button>
@@ -348,7 +432,7 @@ export function ProjectExpensesClient({
                   title={`${bucket.label}: ${formatClp(bucket.amount)}`}
                 >
                   <div
-                    className="w-full rounded-t bg-[#1a73e8]/80"
+                    className="w-full rounded-t bg-brand/80"
                     style={{
                       height: `${Math.max(8, (bucket.amount / maxBucket) * 100)}%`,
                     }}
@@ -371,167 +455,254 @@ export function ProjectExpensesClient({
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-        <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Proyectos en ejecución con presupuesto aprobado (
-            {data.executionProjectCount})
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            Se muestran por separado; sus gastos no afectan el resultado de
-            proyectos cerrados.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Proyectos en ejecución con presupuesto aprobado (
+              {data.executionProjectCount})
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Se muestran por separado; sus gastos no afectan el resultado de
+              proyectos cerrados.
+            </p>
+          </div>
+          {data.executionRows.length > 0 ? (
+            <ListSearchInput
+              value={executionQuery}
+              onChange={setExecutionQuery}
+              label="Buscar proyectos en ejecución"
+              placeholder="Buscar código o cliente…"
+              className="w-full sm:w-64"
+            />
+          ) : null}
         </div>
         {data.executionRows.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted">
             No hay proyectos en ejecución con presupuesto aprobado en este
             momento.
           </p>
+        ) : filteredExecutionRows.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted">
+            Ningún proyecto en ejecución coincide con la búsqueda.
+          </p>
         ) : (
-          <div className="crm-scroll overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted/80 text-muted">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Proyecto</th>
-                  <th className="px-4 py-2.5 font-medium">Cliente</th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Presupuesto aprobado
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Gastos registrados
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Disponible
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Entradas
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.executionRows.map((row) => (
-                  <tr
-                    key={row.projectId}
-                    className="border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
-                  >
-                    <td
-                      className="cursor-pointer px-4 py-2.5 font-medium text-primary"
-                      onClick={() => setSelectedId(row.projectId)}
+          <>
+            <div className="crm-scroll max-h-[28rem] overflow-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 border-b border-border bg-surface-muted text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Proyecto</th>
+                    <th className="px-4 py-2.5 font-medium">Cliente</th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Presupuesto aprobado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Pagado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Por cobrar
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos registrados
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Pagado por el cliente − gastos"
                     >
-                      {formatEntityCode(row.publicCode)}
-                    </td>
-                    <td
-                      className="cursor-pointer px-4 py-2.5 text-foreground"
-                      onClick={() => setSelectedId(row.projectId)}
-                    >
-                      {row.clientName}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.approvedBudget)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.totalExpenses)}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right tabular-nums font-medium ${
-                        row.remainingBudget >= 0
-                          ? "text-emerald-600"
-                          : "text-danger"
-                      }`}
-                    >
-                      {formatClp(row.remainingBudget)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-muted">
-                      {row.expenseCount}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openAdd(row.projectId)}
-                        className="rounded-full px-3 py-1 text-xs font-medium text-primary-text hover:bg-primary-soft"
-                      >
-                        + Agregar
-                      </button>
-                    </td>
+                      Disponible
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Entradas
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Acciones
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {executionPagination.pageItems.map((row) => (
+                    <tr
+                      key={row.projectId}
+                      className="border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
+                    >
+                      <td
+                        className="cursor-pointer px-4 py-2.5 font-medium text-foreground"
+                        onClick={() => setSelectedId(row.projectId)}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{projectDisplayName(row)}</span>
+                          <EntityCode code={row.publicCode} />
+                        </span>
+                      </td>
+                      <td
+                        className="cursor-pointer px-4 py-2.5 text-foreground"
+                        onClick={() => setSelectedId(row.projectId)}
+                      >
+                        {row.clientName}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.approvedBudget)}
+                      </td>
+                      <PaidCells row={row} />
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.totalExpenses)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums font-medium ${
+                          row.cashAvailable >= 0
+                            ? "text-success"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.cashAvailable)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted">
+                        {row.expenseCount}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openAdd(row.projectId)}
+                          className="rounded-full px-3 py-1 text-xs font-medium text-primary-text hover:bg-primary-soft"
+                        >
+                          + Agregar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPagination
+              pagination={executionPagination}
+              itemLabel="proyectos"
+            />
+          </>
         )}
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-        <div className="border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-foreground">
-            Proyectos concretados
+            Proyectos concretados ({data.rows.length})
           </h2>
+          {data.rows.length > 0 ? (
+            <ListSearchInput
+              value={closedQuery}
+              onChange={setClosedQuery}
+              label="Buscar proyectos concretados"
+              placeholder="Buscar código o cliente…"
+              className="w-full sm:w-64"
+            />
+          ) : null}
         </div>
         {data.rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted">
             No hay proyectos concretados en este rango.
           </p>
+        ) : filteredClosedRows.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted">
+            Ningún proyecto concretado coincide con la búsqueda.
+          </p>
         ) : (
-          <div className="crm-scroll overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted/80 text-muted">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Proyecto</th>
-                  <th className="px-4 py-2.5 font-medium">Cliente</th>
-                  <th className="px-4 py-2.5 font-medium">Cierre</th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Original
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Gastos
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Resultado
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    Entradas
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => (
-                  <tr
-                    key={row.projectId}
-                    className="cursor-pointer border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
-                    onClick={() => setSelectedId(row.projectId)}
-                  >
-                    <td className="px-4 py-2.5 font-medium text-primary">
-                      {formatEntityCode(row.publicCode)}
-                    </td>
-                    <td className="px-4 py-2.5 text-foreground">
-                      {row.clientName}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted">
-                      {formatInTimeZone(new Date(row.closedAt), TZ, "dd/MM/yyyy")}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.closedAmount)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatClp(row.totalExpenses)}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right tabular-nums font-medium ${
-                        row.netAmount >= 0 ? "text-emerald-600" : "text-danger"
-                      }`}
+          <>
+            <div className="crm-scroll max-h-[28rem] overflow-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 border-b border-border bg-surface-muted text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Proyecto</th>
+                    <th className="px-4 py-2.5 font-medium">Cliente</th>
+                    <th className="px-4 py-2.5 font-medium">Cierre</th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Original
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Pagado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Por cobrar
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Gastos
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Pagado por el cliente − gastos"
                     >
-                      {formatClp(row.netAmount)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-muted">
-                      {row.expenseCount}
-                    </td>
+                      Disponible
+                    </th>
+                    <th
+                      className="px-4 py-2.5 text-right font-medium"
+                      title="Monto original − gastos"
+                    >
+                      Resultado
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Entradas
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {closedPagination.pageItems.map((row) => (
+                    <tr
+                      key={row.projectId}
+                      className="cursor-pointer border-b border-border/70 last:border-b-0 hover:bg-surface-muted/70"
+                      onClick={() => setSelectedId(row.projectId)}
+                    >
+                      <td className="px-4 py-2.5 font-medium text-foreground">
+                        <span className="flex items-center gap-2">
+                          <span>{projectDisplayName(row)}</span>
+                          <EntityCode code={row.publicCode} />
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-foreground">
+                        {row.clientName}
+                      </td>
+                      <td className="px-4 py-2.5 text-muted">
+                        {formatInTimeZone(
+                          new Date(row.closedAt),
+                          TZ,
+                          "dd/MM/yyyy",
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.closedAmount)}
+                      </td>
+                      <PaidCells row={row} />
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {formatClp(row.totalExpenses)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums ${
+                          row.cashAvailable >= 0
+                            ? "text-success"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.cashAvailable)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right tabular-nums font-medium ${
+                          row.netAmount >= 0
+                            ? "text-success"
+                            : "text-danger"
+                        }`}
+                      >
+                        {formatClp(row.netAmount)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted">
+                        {row.expenseCount}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPagination
+              pagination={closedPagination}
+              itemLabel="proyectos"
+            />
+          </>
         )}
       </section>
 
@@ -539,10 +710,15 @@ export function ProjectExpensesClient({
         <ExpenseHistoryPanel
           row={selectedRow}
           expenses={selectedExpenses}
+          payments={selectedPayments}
           onClose={() => setSelectedId(null)}
           onAdd={() => openAdd(selectedRow.projectId)}
           onEdit={openEdit}
           onDelete={setDeletingExpense}
+          onClosedAmountSaved={load}
+          purchaseOrderSignal={purchaseOrderSignal}
+          onPurchaseOrderSignalHandled={() => setPurchaseOrderSignal(0)}
+          onPurchaseOrdersChanged={() => void load()}
         />
       ) : null}
 
@@ -564,6 +740,21 @@ export function ProjectExpensesClient({
             <h3 className="text-base font-semibold text-foreground">
               {editingExpense ? "Editar gasto" : "Agregar gasto"}
             </h3>
+            {!editingExpense ? (
+              <EntryTypeSwitch
+                onPurchaseOrder={() => {
+                  const projectId =
+                    addingFor === "picker" ? pickerProjectId : addingFor;
+                  if (!projectId) {
+                    setFormError("Selecciona un proyecto");
+                    return;
+                  }
+                  setAddingFor(null);
+                  setSelectedId(projectId);
+                  setPurchaseOrderSignal(Date.now());
+                }}
+              />
+            ) : null}
             {addingFor === "picker" ? (
               <label className="mt-4 block text-sm">
                 <span className="mb-1 block text-muted">Proyecto</span>
@@ -580,8 +771,8 @@ export function ProjectExpensesClient({
                         <optgroup label="Proyectos concretados">
                           {data.rows.map((row) => (
                             <option key={row.projectId} value={row.projectId}>
-                              {formatEntityCode(row.publicCode)} ·{" "}
-                              {row.clientName}
+                              {projectDisplayName(row)} · {row.clientName} (
+                              {shortEntityCode(row.publicCode)})
                             </option>
                           ))}
                         </optgroup>
@@ -590,8 +781,8 @@ export function ProjectExpensesClient({
                         <optgroup label="En ejecución con presupuesto aprobado">
                           {data.executionRows.map((row) => (
                             <option key={row.projectId} value={row.projectId}>
-                              {formatEntityCode(row.publicCode)} ·{" "}
-                              {row.clientName}
+                              {projectDisplayName(row)} · {row.clientName} (
+                              {shortEntityCode(row.publicCode)})
                             </option>
                           ))}
                         </optgroup>
@@ -627,7 +818,7 @@ export function ProjectExpensesClient({
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
                 />
               </label>
-              <label className="block text-sm sm:col-span-2">
+              <label className="block text-sm">
                 <span className="mb-1 block text-muted">Tipo</span>
                 <select
                   value={form.category}
@@ -646,6 +837,26 @@ export function ProjectExpensesClient({
                   ))}
                 </select>
               </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-muted">
+                  N° de factura (opcional)
+                </span>
+                <input
+                  value={form.invoiceNumber}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, invoiceNumber: e.target.value }))
+                  }
+                  maxLength={60}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <ExpenseAttachmentPicker
+                  files={files}
+                  onChange={setFiles}
+                  existingCount={editingExpense?.attachments.length ?? 0}
+                />
+              </div>
               <label className="block text-sm sm:col-span-2">
                 <span className="mb-1 block text-muted">Descripción</span>
                 <input
@@ -675,7 +886,7 @@ export function ProjectExpensesClient({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
               >
                 {saving ? "Guardando…" : "Guardar"}
               </button>
@@ -715,7 +926,7 @@ export function ProjectExpensesClient({
                 type="button"
                 disabled={saving}
                 onClick={() => void confirmDeleteExpense()}
-                className="rounded-full bg-[#d93025] px-4 py-2 text-sm font-medium text-white hover:bg-[#c5221f] disabled:opacity-60"
+                className="rounded-full bg-danger-solid px-4 py-2 text-sm font-medium text-white hover:bg-danger-solid-hover disabled:opacity-60"
               >
                 Eliminar
               </button>
@@ -727,6 +938,39 @@ export function ProjectExpensesClient({
   );
 }
 
+function filterExpenseRows<
+  T extends { publicCode: string; clientName: string; title?: string | null },
+>(rows: T[], query: string): T[] {
+  const q = query.trim().toLowerCase().replace(/^#/, "");
+  if (!q) return rows;
+  return rows.filter((row) =>
+    `${entityCodeSearchText(row.publicCode)} ${row.clientName} ${row.title ?? ""}`
+      .toLowerCase()
+      .includes(q),
+  );
+}
+
+function PaidCells({
+  row,
+}: {
+  row: { totalPaid: number; pendingCollection: number };
+}) {
+  return (
+    <>
+      <td className="px-4 py-2.5 text-right tabular-nums text-success">
+        {formatClp(row.totalPaid)}
+      </td>
+      <td
+        className={`px-4 py-2.5 text-right tabular-nums ${row.pendingCollection > 0 ? "text-warning" : "text-muted"}`}
+        title={row.pendingCollection < 0 ? "Pagado de más" : undefined}
+      >
+        {row.pendingCollection < 0 ? "+" : ""}
+        {formatClp(Math.abs(row.pendingCollection))}
+      </td>
+    </>
+  );
+}
+
 function StatCard({
   label,
   value,
@@ -734,20 +978,22 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  tone?: "good" | "bad";
+  tone?: "good" | "bad" | "warn";
 }) {
   return (
-    <article className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
+    <article className="rounded-2xl border border-border bg-surface px-5 py-4">
+      <p className="text-xs font-medium text-muted">
         {label}
       </p>
       <p
         className={`mt-2 text-xl font-semibold tabular-nums ${
           tone === "good"
-            ? "text-emerald-600"
+            ? "text-success"
             : tone === "bad"
               ? "text-danger"
-              : "text-foreground"
+              : tone === "warn"
+                ? "text-warning"
+                : "text-foreground"
         }`}
       >
         {value}
@@ -759,17 +1005,27 @@ function StatCard({
 function ExpenseHistoryPanel({
   row,
   expenses,
+  payments,
   onClose,
   onAdd,
   onEdit,
   onDelete,
+  onClosedAmountSaved,
+  purchaseOrderSignal,
+  onPurchaseOrderSignalHandled,
+  onPurchaseOrdersChanged,
 }: {
+  purchaseOrderSignal: number;
+  onPurchaseOrderSignalHandled: () => void;
+  onPurchaseOrdersChanged: () => void;
   row: ExpenseProjectRow | ExecutionExpenseProjectRow;
   expenses: SerializedExpense[];
+  payments: SerializedPayment[];
   onClose: () => void;
   onAdd: () => void;
   onEdit: (expense: SerializedExpense) => void;
   onDelete: (expense: SerializedExpense) => void;
+  onClosedAmountSaved: () => Promise<void>;
 }) {
   return (
     <>
@@ -783,10 +1039,11 @@ function ExpenseHistoryPanel({
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
-              Historial de gastos
+              Pagos y gastos
             </p>
-            <h2 className="truncate text-lg font-semibold text-foreground">
-              {formatEntityCode(row.publicCode)}
+            <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+              <span className="truncate">{projectDisplayName(row)}</span>
+              <EntityCode code={row.publicCode} />
             </h2>
             <p className="truncate text-sm text-muted">{row.clientName}</p>
           </div>
@@ -801,12 +1058,13 @@ function ExpenseHistoryPanel({
         </header>
         <div className="space-y-3 border-b border-border px-5 py-4 text-sm">
           {row.kind === "closed" ? (
-            <p className="flex justify-between gap-3">
-              <span className="text-muted">Monto de cierre</span>
-              <span className="tabular-nums">
-                {formatClp(row.closedAmount)}
-              </span>
-            </p>
+            <ClosedAmountEditor
+              key={row.projectId}
+              projectId={row.projectId}
+              closedAmount={row.closedAmount}
+              closedQuoteId={row.closedQuoteId}
+              onSaved={() => void onClosedAmountSaved()}
+            />
           ) : (
             <p className="flex justify-between gap-3">
               <span className="text-muted">Presupuesto aprobado</span>
@@ -816,26 +1074,52 @@ function ExpenseHistoryPanel({
             </p>
           )}
           <p className="flex justify-between gap-3">
+            <span className="text-muted">Pagado por el cliente</span>
+            <span className="tabular-nums text-success">
+              {formatClp(row.totalPaid)}
+            </span>
+          </p>
+          <p className="flex justify-between gap-3">
+            <span className="text-muted">
+              {row.pendingCollection < 0 ? "Pagado de más" : "Por cobrar"}
+            </span>
+            <span
+              className={`tabular-nums ${row.pendingCollection > 0 ? "text-warning" : ""}`}
+            >
+              {formatClp(Math.abs(row.pendingCollection))}
+            </span>
+          </p>
+          <p className="flex justify-between gap-3">
             <span className="text-muted">Gastos</span>
             <span className="tabular-nums">{formatClp(row.totalExpenses)}</span>
           </p>
+          <p className="flex justify-between gap-3 font-medium">
+            <span title="Pagado por el cliente − gastos">Disponible</span>
+            <span
+              className={`tabular-nums ${
+                row.cashAvailable >= 0 ? "text-success" : "text-danger"
+              }`}
+            >
+              {formatClp(row.cashAvailable)}
+            </span>
+          </p>
           {row.kind === "closed" ? (
-            <p className="flex justify-between gap-3 font-medium">
-              <span>Resultado</span>
+            <p className="flex justify-between gap-3">
+              <span className="text-muted">Resultado (monto − gastos)</span>
               <span
                 className={`tabular-nums ${
-                  row.netAmount >= 0 ? "text-emerald-600" : "text-danger"
+                  row.netAmount >= 0 ? "text-success" : "text-danger"
                 }`}
               >
                 {formatClp(row.netAmount)}
               </span>
             </p>
           ) : (
-            <p className="flex justify-between gap-3 font-medium">
-              <span>Disponible</span>
+            <p className="flex justify-between gap-3">
+              <span className="text-muted">Presupuesto − gastos</span>
               <span
                 className={`tabular-nums ${
-                  row.remainingBudget >= 0 ? "text-emerald-600" : "text-danger"
+                  row.remainingBudget >= 0 ? "text-success" : "text-danger"
                 }`}
               >
                 {formatClp(row.remainingBudget)}
@@ -850,12 +1134,35 @@ function ExpenseHistoryPanel({
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="mb-5">
+            <ProjectPaymentsSection
+              key={row.projectId}
+              projectId={row.projectId}
+              payments={payments}
+              canAdd
+              pendingCollection={row.pendingCollection}
+              compact
+              onChanged={onPurchaseOrdersChanged}
+            />
+          </div>
+          <div className="mb-5">
+            <ProjectPurchaseOrdersSection
+              key={row.projectId}
+              projectId={row.projectId}
+              projectLabel={`${projectDisplayName(row)} · ${row.clientName}`}
+              compact
+              openNewSignal={purchaseOrderSignal}
+              onOpenNewHandled={onPurchaseOrderSignalHandled}
+              previewFrom="gastos"
+              onChanged={onPurchaseOrdersChanged}
+            />
+          </div>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-medium text-foreground">Entradas</h3>
+            <h3 className="text-sm font-medium text-foreground">Gastos</h3>
             <button
               type="button"
               onClick={onAdd}
-              className="rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1765cc]"
+              className="rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
             >
               + Agregar
             </button>
@@ -884,21 +1191,37 @@ function ExpenseHistoryPanel({
                           {expense.description}
                         </p>
                       ) : null}
+                      <ExpenseAttachmentList
+                        projectId={row.projectId}
+                        expense={expense}
+                        onChanged={onPurchaseOrdersChanged}
+                      />
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="flex shrink-0 gap-0.5">
                       <button
                         type="button"
                         onClick={() => onEdit(expense)}
-                        className="rounded-full px-2 py-1 text-xs text-primary-text hover:bg-primary-soft"
+                        className="rounded-full p-1.5 text-primary-text hover:bg-primary-soft"
+                        aria-label="Editar gasto"
+                        title="Editar gasto"
                       >
-                        Editar
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
                       </button>
                       <button
                         type="button"
                         onClick={() => onDelete(expense)}
-                        className="rounded-full px-2 py-1 text-xs text-danger hover:bg-danger-soft"
+                        className="rounded-full p-1.5 text-danger hover:bg-danger-soft"
+                        aria-label="Eliminar gasto"
+                        title="Eliminar gasto"
                       >
-                        Eliminar
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M3 6h18" />
+                          <path d="M8 6V4h8v2" />
+                          <path d="M19 6l-1 14H6L5 6" />
+                        </svg>
                       </button>
                     </div>
                   </div>
@@ -911,3 +1234,4 @@ function ExpenseHistoryPanel({
     </>
   );
 }
+

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import { requireApiSession } from "@/lib/auth/api-session";
 import { recordAudit } from "@/lib/crm/audit";
+import { recordStageChanges } from "@/lib/crm/project-history";
 import { trashProject } from "@/lib/crm/trash";
 import { db } from "@/lib/db";
 
@@ -87,10 +88,28 @@ export async function PATCH(
   }
 
   try {
+    const previousStageId =
+      body.stageId !== undefined
+        ? ((await db.listProjects()).find((p) => p.id === id)?.stageId ?? null)
+        : null;
     await db.updateProject(id, body);
     const project = await db.getProjectById(id);
     if (!project) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    if (body.stageId !== undefined && previousStageId !== project.stageId) {
+      await recordStageChanges({
+        actorEmail: session.email,
+        stages: await db.listPipelineStages(),
+        changes: [
+          {
+            projectId: id,
+            publicCode: project.publicCode,
+            from: previousStageId,
+            to: project.stageId,
+          },
+        ],
+      });
     }
     if (body.stageId !== undefined || body.status !== undefined) {
       revalidatePath("/proyectos");

@@ -17,11 +17,14 @@ export function MaterialQuickEditorModal({
   categories,
   onClose,
   onSaved,
+  onCategoryCreated,
 }: {
   material?: Material | null;
   categories: MaterialCategory[];
   onClose: () => void;
   onSaved: (material: Material) => void;
+  /** Avisa al padre cuando se crea una categoría desde este formulario */
+  onCategoryCreated?: (category: MaterialCategory) => void;
 }) {
   const isEdit = Boolean(material);
   const [form, setForm] = useState<MaterialFormState>(() =>
@@ -115,6 +118,7 @@ export function MaterialQuickEditorModal({
             form={form}
             categories={categories}
             onChange={setForm}
+            onCategoryCreated={onCategoryCreated}
           />
         </div>
 
@@ -132,7 +136,7 @@ export function MaterialQuickEditorModal({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {busy ? "Guardando…" : "Guardar"}
           </button>

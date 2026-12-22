@@ -3,31 +3,23 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
+import { es } from "date-fns/locale";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { SyncButtons } from "@/components/crm/SyncButtons";
 import {
   DASHBOARD_SEGMENT_LABELS,
   formatDashboardAmount,
   type DashboardMetrics,
+  type DashboardRecentProject,
   type DashboardSegment,
 } from "@/lib/crm/dashboard-metrics";
-import { formatEntityCode } from "@/lib/crm/project-codes";
-import type { ProjectStatus } from "@/lib/crm/types";
+import { EntityCode } from "@/components/crm/EntityCode";
 
 const TZ = "America/Santiago";
 
-type RecentProject = {
-  id: string;
-  publicCode: string;
-  status: ProjectStatus;
-  clientName: string;
-  address: string | null;
-  visitAt: string | null;
-};
-
 type DashboardPayload = {
   metrics: DashboardMetrics;
-  recentProjects: RecentProject[];
+  recentProjects: DashboardRecentProject[];
 };
 
 function todayInputValue(): string {
@@ -110,13 +102,13 @@ export function DashboardClient({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="max-w-xl text-sm text-muted">
           Visitas, reservas y semáforo comercial de cotizaciones (enviado /
           aceptado / rechazado) con montos según reglas de última cotización.
           {!usingFirestore ? (
-            <span className="mt-1 block text-[#b06000]">
+            <span className="mt-1 block text-warning">
               Modo local: datos en archivo (sin Firestore).
             </span>
           ) : null}
@@ -124,7 +116,7 @@ export function DashboardClient({
         <SyncButtons />
       </div>
 
-      <section className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Visitas hoy" value={metrics.visitsToday} />
         <StatCard label="Proyectos reservados" value={metrics.reservados} />
         <StatCard
@@ -153,7 +145,7 @@ export function DashboardClient({
         />
       </section>
 
-      <section className="shrink-0 rounded-xl border border-border bg-surface p-4">
+      <section className="rounded-xl border border-border bg-surface p-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Desde">
             <input
@@ -209,7 +201,7 @@ export function DashboardClient({
             type="button"
             disabled={loading}
             onClick={() => void load()}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {loading ? "Actualizando…" : "Aplicar"}
           </button>
@@ -217,7 +209,112 @@ export function DashboardClient({
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
       </section>
 
-      <div className="grid min-h-0 shrink-0 gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                {DASHBOARD_SEGMENT_LABELS[listSegment]}{" "}
+                <span className="font-normal text-muted">
+                  ({metrics.segments[listSegment].count})
+                </span>
+              </h2>
+              <p className="text-sm text-muted">
+                Total{" "}
+                <span className="font-medium tabular-nums text-muted-strong">
+                  {formatDashboardAmount(metrics.segments[listSegment].amount)}
+                </span>
+              </p>
+            </div>
+            <SegmentTabs value={listSegment} onChange={setListSegment} />
+          </div>
+          <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+            {listItems.length === 0 ? (
+              <li className="px-5 py-10 text-sm text-muted">
+                Sin cotizaciones en este segmento para los filtros actuales.
+              </li>
+            ) : (
+              listItems.map((item) => (
+                <li key={item.quoteId}>
+                  <Link
+                    href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
+                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-foreground">
+                          {item.projectName}
+                        </span>
+                        <EntityCode code={item.projectCode} />
+                      </p>
+                      <p className="mt-0.5 truncate text-sm text-muted">
+                        {item.clientName}
+                        {item.quoteCode
+                          ? ` · Cotización #${item.quoteCode}`
+                          : item.title
+                            ? ` · ${item.title}`
+                            : ""}
+                        {` · ${formatInTimeZone(new Date(item.updatedAt), TZ, "dd MMM yyyy", { locale: es })}`}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-base font-semibold tabular-nums text-foreground">
+                      {formatDashboardAmount(item.amount)}
+                    </p>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </section>
+
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <h2 className="text-base font-semibold text-foreground">
+              Proyectos recientes
+            </h2>
+            <Link
+              href="/proyectos"
+              className="text-sm font-medium text-primary-text hover:underline"
+            >
+              Ver todos
+            </Link>
+          </div>
+          <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+            {data.recentProjects.length === 0 ? (
+              <li className="px-5 py-10 text-sm text-muted">
+                Aún no hay proyectos.
+              </li>
+            ) : (
+              data.recentProjects.map((project) => (
+                <li key={project.id}>
+                  <Link
+                    href={`/proyectos/${project.id}`}
+                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold text-foreground">
+                          {project.projectName}
+                        </span>
+                        <EntityCode code={project.publicCode} />
+                      </p>
+                      <p className="mt-0.5 truncate text-sm text-muted">
+                        {project.clientName}
+                        {project.visitAt
+                          ? ` · Visita ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm", { locale: es })}`
+                          : ""}
+                      </p>
+                    </div>
+                    <StatusBadge status={project.status} />
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </section>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-surface p-4">
           <h3 className="mb-3 text-sm font-medium text-foreground">
             Cantidad y monto por semana
@@ -232,91 +329,6 @@ export function DashboardClient({
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2">
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="shrink-0 border-b border-border px-5 py-3">
-            <h2 className="text-sm font-medium text-foreground">
-              {DASHBOARD_SEGMENT_LABELS[listSegment]} (
-              {metrics.segments[listSegment].count})
-            </h2>
-            <p className="text-xs text-muted">
-              Total{" "}
-              {formatDashboardAmount(metrics.segments[listSegment].amount)}
-            </p>
-          </div>
-          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-            {listItems.length === 0 ? (
-              <li className="px-5 py-8 text-sm text-muted">
-                Sin cotizaciones en este segmento para los filtros actuales.
-              </li>
-            ) : (
-              listItems.map((item) => (
-                <li key={item.quoteId}>
-                  <Link
-                    href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-surface-muted"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {item.quoteCode
-                          ? `Cotización #${item.quoteCode}`
-                          : item.title}{" "}
-                        <span className="font-normal text-muted">
-                          · {item.projectCode}
-                        </span>
-                      </p>
-                      <p className="text-xs text-muted">{item.clientName}</p>
-                    </div>
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {formatDashboardAmount(item.amount)}
-                    </p>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="shrink-0 border-b border-border px-5 py-3">
-            <h2 className="text-sm font-medium text-foreground">
-              Proyectos recientes
-            </h2>
-          </div>
-          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-            {data.recentProjects.length === 0 ? (
-              <li className="px-5 py-8 text-sm text-muted">
-                Aún no hay proyectos.
-              </li>
-            ) : (
-              data.recentProjects.map((project) => (
-                <li key={project.id}>
-                  <Link
-                    href={`/proyectos/${project.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-surface-muted"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {formatEntityCode(project.publicCode)}{" "}
-                        <span className="font-normal text-muted">
-                          · {project.clientName}
-                        </span>
-                      </p>
-                      <p className="text-sm text-muted">
-                        {project.address ?? "Sin dirección"}
-                        {project.visitAt
-                          ? ` · ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm")}`
-                          : null}
-                      </p>
-                    </div>
-                    <StatusBadge status={project.status} />
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-      </div>
     </div>
   );
 }
@@ -351,27 +363,37 @@ function StatCard({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const accentCls =
+  const tone =
     accent === "amber"
-      ? "border-amber-200 bg-amber-50"
+      ? "bg-warning-soft text-warning"
       : accent === "green"
-        ? "border-emerald-200 bg-emerald-50"
+        ? "bg-success-soft text-success"
         : accent === "red"
-          ? "border-red-200 bg-red-50"
-          : "border-border bg-surface";
-  const className = `rounded-xl border px-4 py-3 text-left ${accentCls} ${
-    onClick ? "transition hover:brightness-95" : ""
+          ? "bg-danger-soft text-danger"
+          : "bg-primary-soft text-primary-text";
+  const className = `flex items-center gap-4 rounded-2xl border border-border bg-surface px-5 py-4 text-left ${
+    onClick ? "transition hover:-translate-y-0.5" : ""
   } ${active ? "ring-2 ring-primary" : ""}`;
 
   const body = (
     <>
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 text-2xl font-semibold text-foreground">{value}</p>
-      {sub ? (
-        <p className="mt-0.5 text-xs font-medium tabular-nums text-muted-strong">
-          {sub}
-        </p>
-      ) : null}
+      <span
+        aria-hidden
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${tone}`}
+      >
+        <StatIcon accent={accent} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs text-muted">{label}</span>
+        <span className="text-2xl font-semibold leading-tight text-foreground">
+          {value}
+        </span>
+        {sub ? (
+          <span className="text-xs font-medium tabular-nums text-muted-strong">
+            {sub}
+          </span>
+        ) : null}
+      </span>
     </>
   );
 
@@ -383,6 +405,33 @@ function StatCard({
     );
   }
   return <div className={className}>{body}</div>;
+}
+
+function StatIcon({ accent }: { accent?: "amber" | "green" | "red" }) {
+  const path =
+    accent === "amber" ? (
+      <path d="M4 12l16-8-6 16-2.5-6.5L4 12z" />
+    ) : accent === "green" ? (
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    ) : accent === "red" ? (
+      <path d="M7 7l10 10M17 7L7 17" />
+    ) : (
+      <path d="M4 20h16M7 16v-4M12 16V8M17 16v-6" />
+    );
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {path}
+    </svg>
+  );
 }
 
 function BarChart({
@@ -421,7 +470,7 @@ function BarChart({
               y={padT + innerH - amountH}
               width={barW * 0.45}
               height={amountH}
-              fill="#94a3b8"
+              style={{ fill: "var(--chart-muted)" }}
               rx={2}
             />
             <rect
@@ -429,14 +478,14 @@ function BarChart({
               y={padT + innerH - countH}
               width={barW * 0.45}
               height={countH}
-              fill="#1a73e8"
+              style={{ fill: "var(--brand)" }}
               rx={2}
             />
             <text
               x={x + barW / 2}
               y={h - 8}
               textAnchor="middle"
-              className="fill-neutral-500"
+              className="fill-muted"
               fontSize={9}
             >
               {b.label}
@@ -444,8 +493,8 @@ function BarChart({
           </g>
         );
       })}
-      <text x={padL} y={10} fontSize={9} className="fill-neutral-500">
-        Gris = monto · Azul = cantidad
+      <text x={padL} y={10} fontSize={9} className="fill-muted">
+        Lila = monto · Morado = cantidad
       </text>
     </svg>
   );
@@ -479,7 +528,7 @@ function DonutChart({
             cy={cy}
             r={r}
             fill="none"
-            stroke="#e5e7eb"
+            style={{ stroke: "var(--border)" }}
             strokeWidth={stroke}
           />
         ) : (
@@ -508,7 +557,7 @@ function DonutChart({
           y={cy}
           textAnchor="middle"
           dominantBaseline="central"
-          className="fill-neutral-800"
+          className="fill-foreground"
           fontSize={18}
           fontWeight={600}
         >
@@ -533,6 +582,40 @@ function DonutChart({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Cambia la lista entre Enviados / Aceptados / Rechazados sin subir a las tarjetas. */
+function SegmentTabs({
+  value,
+  onChange,
+}: {
+  value: DashboardSegment;
+  onChange: (segment: DashboardSegment) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Segmento de la lista"
+      className="flex rounded-full bg-surface-muted p-1 text-sm"
+    >
+      {(["SENT", "ACCEPTED", "REJECTED"] as DashboardSegment[]).map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={value === key}
+          onClick={() => onChange(key)}
+          className={`rounded-full px-3 py-1 font-medium transition ${
+            value === key
+              ? "bg-surface text-primary-text shadow-card"
+              : "text-muted hover:text-foreground"
+          }`}
+        >
+          {DASHBOARD_SEGMENT_LABELS[key]}
+        </button>
+      ))}
     </div>
   );
 }

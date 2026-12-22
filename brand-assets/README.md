@@ -1,17 +1,15 @@
-# Brand assets (dejar logos aquí)
+# Brand assets
 
-Copia aquí el archivo original del logo (PNG/SVG preferible) **sin subirlo al chat**.
+Logo oficial vigente: **360studio · Grupo 360** (dic 2026).
 
-## Archivo esperado
+- `logo-source.png` → logo recortado con fondo transparente (alta resolución, base para todo).
+- `logo-light.png` / `logo-dark.png` → copias de las versiones que usa la app.
 
-- Nombre sugerido: `logo-source.png` (o `.svg`)
-- Ideal: fondo transparente, símbolo rojo + tipografía negra
+Versiones que usa el CRM (en `public/brand/`):
 
-Cuando lo dejes en esta carpeta, avísame en el chat y lo proceso a:
+- `studio360-logo.png` → modo claro, cotizaciones, órdenes de compra y PDFs.
+- `studio360-logo-dark.png` → modo oscuro (letras negras y grises pasan a blanco/gris claro; el rojo se mantiene).
 
-- `public/brand/studio360-logo.png` → modo claro / PDF
-- `public/brand/studio360-logo-dark.png` → modo oscuro (tinta negra → blanca)
+Íconos de la pestaña: `src/app/favicon.ico` y `src/app/apple-icon.png` (símbolo "360" con el círculo rojo).
 
-## Nota
-
-Subir el logo por el chat a veces aplasta el fondo a negro y las letras negras dejan de verse. Leer el archivo desde disco evita ese problema.
+Para cambiar el logo, reemplaza esos archivos manteniendo los mismos nombres: todas las vistas los leen desde ahí.

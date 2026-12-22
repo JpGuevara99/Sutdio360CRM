@@ -194,7 +194,7 @@ export function FollowUpSettingsModal({
             </button>
             {testResult ? (
               <p
-                className={`mt-2 text-xs leading-relaxed ${testOk ? "text-[#137333]" : "text-danger"}`}
+                className={`mt-2 text-xs leading-relaxed ${testOk ? "text-success" : "text-danger"}`}
               >
                 {testResult}
               </p>
@@ -203,7 +203,7 @@ export function FollowUpSettingsModal({
 
           {error ? <p className="text-sm text-danger">{error}</p> : null}
           {message ? (
-            <p className="text-sm text-[#137333]">{message}</p>
+            <p className="text-sm text-success">{message}</p>
           ) : null}
         </div>
 
@@ -220,7 +220,7 @@ export function FollowUpSettingsModal({
             type="button"
             disabled={busy}
             onClick={() => void save()}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {busy ? "Guardando…" : "Guardar"}
           </button>

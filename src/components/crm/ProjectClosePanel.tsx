@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatClp, parseDecimalNumber } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { formatQuoteCodeLabel } from "@/lib/crm/quote-codes";
 import {
   QUOTE_COMMERCIAL_STATUS_LABELS,
@@ -20,6 +20,11 @@ type QuoteRow = Quote & {
   totalConIva?: number;
 };
 
+/** Total que se toma como monto de cierre: con IVA si la cotización lo lleva, si no neto. */
+function quoteClosingTotal(quote: QuoteRow): number | undefined {
+  return quote.includeIva ? (quote.totalConIva ?? quote.totalNeto) : quote.totalNeto;
+}
+
 function todayInputValue() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -31,11 +36,11 @@ function todayInputValue() {
 function statusDotClass(status: QuoteCommercialStatus) {
   switch (status) {
     case "ACCEPTED":
-      return "bg-[#137333]";
+      return "bg-success-solid";
     case "REJECTED":
-      return "bg-[#c5221f]";
+      return "bg-danger-solid";
     case "SENT":
-      return "bg-[#b06000]";
+      return "bg-warning-solid";
     default:
       return "bg-neutral-400";
   }
@@ -86,7 +91,7 @@ export function ProjectClosePanel({
           list[0];
         if (preferred) {
           setQuoteId(preferred.id);
-          setAmount(String(preferred.totalNeto ?? ""));
+          setAmount(String(quoteClosingTotal(preferred) ?? ""));
         }
       } catch {
         if (!cancelled) setError("No se pudieron cargar las cotizaciones");
@@ -104,10 +109,28 @@ export function ProjectClosePanel({
     [quotes, quoteId],
   );
 
+  const parsedPreview = amount.trim() ? parseDecimalNumber(amount, 2) : null;
+  /** Aviso si el monto se aleja mucho del total de la cotización elegida. */
+  const amountWarning = useMemo(() => {
+    if (parsedPreview == null || !selectedQuote) return null;
+    const reference = Math.max(
+      selectedQuote.totalConIva ?? 0,
+      selectedQuote.totalNeto ?? 0,
+    );
+    if (reference <= 0) return null;
+    if (parsedPreview > reference * 1.5) {
+      return "El monto es bastante mayor que el total de la cotización. Revisa que no se haya escrito dos veces.";
+    }
+    if (parsedPreview > 0 && parsedPreview < (selectedQuote.totalNeto ?? 0) * 0.5) {
+      return "El monto es bastante menor que el total neto de la cotización.";
+    }
+    return null;
+  }, [parsedPreview, selectedQuote]);
+
   function selectQuote(quote: QuoteRow) {
     setQuoteId(quote.id);
     if (!amountTouched) {
-      setAmount(String(quote.totalNeto ?? ""));
+      setAmount(String(quoteClosingTotal(quote) ?? ""));
     }
   }
 
@@ -158,8 +181,9 @@ export function ProjectClosePanel({
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
             Cierre de proyecto
           </p>
-          <h2 className="truncate text-lg font-semibold text-foreground">
-            {formatEntityCode(publicCode)} · {clientName}
+          <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
+            <span className="truncate">{clientName}</span>
+            <EntityCode code={publicCode} />
           </h2>
           <p className="mt-0.5 text-xs text-muted">
             Confirma la conclusión, el monto y la fecha de finalización.
@@ -184,7 +208,7 @@ export function ProjectClosePanel({
                       className={`rounded-xl border px-3 py-3 text-left transition ${
                         active
                           ? approved
-                            ? "border-[#137333] bg-[#e6f4ea] ring-1 ring-[#137333]"
+                            ? "border-success-solid bg-success-soft ring-1 ring-success-solid"
                             : "border-danger-border bg-danger-soft ring-1 ring-danger-border"
                           : "border-border bg-surface hover:border-primary"
                       }`}
@@ -192,7 +216,7 @@ export function ProjectClosePanel({
                       <span className="flex items-center gap-2">
                         <span
                           className={`h-2.5 w-2.5 rounded-full ${
-                            approved ? "bg-[#137333]" : "bg-[#c5221f]"
+                            approved ? "bg-success-solid" : "bg-danger-solid"
                           }`}
                         />
                         <span className="text-sm font-semibold text-foreground">
@@ -294,16 +318,28 @@ export function ProjectClosePanel({
                   setAmountTouched(true);
                   setAmount(e.target.value);
                 }}
+                onFocus={(e) => e.currentTarget.select()}
                 placeholder="0,00"
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm tabular-nums text-foreground outline-none focus:border-primary"
               />
             </label>
             <p className="text-xs text-muted">
-              {amount ? formatClp(Number(amount)) : "Sin monto"}
+              {!amount.trim()
+                ? "Sin monto"
+                : parsedPreview != null
+                  ? formatClp(parsedPreview)
+                  : "Monto no válido"}
               {selectedQuote?.totalNeto != null
-                ? ` · Total neto de la cotización: ${formatClp(selectedQuote.totalNeto)}`
+                ? selectedQuote.includeIva
+                  ? ` · Total con IVA de la cotización: ${formatClp(selectedQuote.totalConIva ?? selectedQuote.totalNeto)}`
+                  : ` · Total neto de la cotización: ${formatClp(selectedQuote.totalNeto)}`
                 : ""}
             </p>
+            {amountWarning ? (
+              <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+                {amountWarning}
+              </p>
+            ) : null}
           </section>
 
           <section>
@@ -340,7 +376,7 @@ export function ProjectClosePanel({
             type="button"
             disabled={busy}
             onClick={() => void submit()}
-            className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {busy ? "Cerrando…" : "Confirmar cierre"}
           </button>

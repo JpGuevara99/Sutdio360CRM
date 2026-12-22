@@ -16,8 +16,17 @@ import type {
   MaterialUnit,
   PipelineStage,
   Project,
+  PurchaseOrder,
+  Supplier,
+  SupplierPrice,
+  RoofDraft,
+  QuoteImage,
+  QuoteImageWithData,
+  RoofOptimizerSettings,
   ProjectExpense,
   ProjectExpenseCategory,
+  ProjectPayment,
+  ProjectPaymentMethod,
   ProjectNote,
   ProjectStatus,
   ProjectWithRelations,
@@ -64,6 +73,14 @@ type StoreShape = {
   auditLogs: AuditLog[];
   projectNotes: ProjectNote[];
   projectExpenses: ProjectExpense[];
+  projectPayments: ProjectPayment[];
+  purchaseOrders: PurchaseOrder[];
+  purchaseOrderValue: number;
+  suppliers: Supplier[];
+  supplierPrices: SupplierPrice[];
+  roofDrafts: RoofDraft[];
+  quoteImages: QuoteImageWithData[];
+  roofOptimizerSettings: RoofOptimizerSettings | null;
   quotes: Quote[];
   quoteLines: QuoteLine[];
   staff: StaffUser[];
@@ -109,6 +126,14 @@ function emptyStore(): StoreShape {
     auditLogs: [],
     projectNotes: [],
     projectExpenses: [],
+    projectPayments: [],
+    purchaseOrders: [],
+    purchaseOrderValue: 0,
+    suppliers: [],
+    supplierPrices: [],
+    roofDrafts: [],
+    quoteImages: [],
+    roofOptimizerSettings: null,
     quotes: [],
     quoteLines: [],
     staff: [],
@@ -220,9 +245,74 @@ async function load(): Promise<StoreShape> {
       description: String(e.description ?? ""),
       category: e.category ?? "OTROS",
       expenseDate: new Date(e.expenseDate ?? e.createdAt),
+      invoiceNumber: String(e.invoiceNumber ?? ""),
+      attachments: (e.attachments ?? []).map((a) => ({
+        ...a,
+        uploadedAt: new Date(a.uploadedAt),
+      })),
       createdAt: new Date(e.createdAt),
       updatedAt: new Date(e.updatedAt ?? e.createdAt),
     }));
+    parsed.projectPayments = (parsed.projectPayments ?? []).map((p) => ({
+      ...p,
+      amount: Number(p.amount ?? 0),
+      paymentDate: new Date(p.paymentDate ?? p.createdAt),
+      method: p.method ?? "TRANSFERENCIA",
+      description: String(p.description ?? ""),
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt ?? p.createdAt),
+    }));
+    parsed.suppliers = (parsed.suppliers ?? []).map((s) => ({
+      ...s,
+      createdAt: new Date(s.createdAt),
+      updatedAt: new Date(s.updatedAt ?? s.createdAt),
+    }));
+    parsed.supplierPrices = (parsed.supplierPrices ?? []).map((p) => ({
+      ...p,
+      price: Number(p.price ?? 0),
+      note: String(p.note ?? ""),
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt ?? p.createdAt),
+    }));
+    parsed.roofDrafts = (parsed.roofDrafts ?? []).map((d) => ({
+      ...d,
+      projectId: d.projectId ?? null,
+      quoteId: d.quoteId ?? null,
+      showInQuote: Boolean(d.showInQuote),
+      showCostsInQuote: Boolean(d.showCostsInQuote),
+      showSchemeInQuote: d.showSchemeInQuote !== false,
+      showMaterialsInQuote: d.showMaterialsInQuote !== false,
+      snapshot: d.snapshot ?? null,
+      createdAt: new Date(d.createdAt),
+      updatedAt: new Date(d.updatedAt ?? d.createdAt),
+    }));
+    parsed.quoteImages = (parsed.quoteImages ?? []).map((img) => ({
+      ...img,
+      caption: String(img.caption ?? ""),
+      order: Number(img.order ?? 0),
+      createdAt: new Date(img.createdAt),
+    }));
+    parsed.roofOptimizerSettings = parsed.roofOptimizerSettings
+      ? {
+          slots: parsed.roofOptimizerSettings.slots ?? {},
+          updatedAt: new Date(parsed.roofOptimizerSettings.updatedAt),
+        }
+      : null;
+    parsed.purchaseOrders = (parsed.purchaseOrders ?? []).map((o) => ({
+      ...o,
+      supplierId: o.supplierId ?? null,
+      deliveryMode: o.deliveryMode === "RETIRO" ? "RETIRO" : "DESPACHO",
+      supplierRut: o.supplierRut ?? "",
+      supplierAddress: o.supplierAddress ?? "",
+      invoiceNumber: o.invoiceNumber ?? "",
+      lines: o.lines ?? [],
+      orderDate: new Date(o.orderDate ?? o.createdAt),
+      deliveryDate: o.deliveryDate ? new Date(o.deliveryDate) : null,
+      registeredAt: o.registeredAt ? new Date(o.registeredAt) : null,
+      createdAt: new Date(o.createdAt),
+      updatedAt: new Date(o.updatedAt ?? o.createdAt),
+    }));
+    parsed.purchaseOrderValue = Number(parsed.purchaseOrderValue ?? 0);
     parsed.quotes = (parsed.quotes ?? []).map((q) => ({
       ...q,
       quoteCode:
@@ -677,9 +767,16 @@ export async function hardDeleteProject(id: string): Promise<void> {
     (l) => !quoteIds.includes(l.quoteId),
   );
   store.quotes = store.quotes.filter((q) => q.projectId !== id);
+  store.quoteImages = store.quoteImages.filter((i) => i.projectId !== id);
   store.projectNotes = store.projectNotes.filter((n) => n.projectId !== id);
   store.projectExpenses = store.projectExpenses.filter(
     (e) => e.projectId !== id,
+  );
+  store.projectPayments = store.projectPayments.filter(
+    (p) => p.projectId !== id,
+  );
+  store.purchaseOrders = store.purchaseOrders.filter(
+    (o) => o.projectId !== id,
   );
   store.visits = store.visits.filter((v) => v.projectId !== id);
   store.files = store.files.filter((f) => f.projectId !== id);
@@ -915,6 +1012,7 @@ export async function createProjectExpense(input: {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  invoiceNumber?: string;
 }): Promise<ProjectExpense> {
   const store = await load();
   const now = new Date();
@@ -925,6 +1023,8 @@ export async function createProjectExpense(input: {
     description: input.description.trim(),
     category: input.category,
     expenseDate: input.expenseDate,
+    invoiceNumber: (input.invoiceNumber ?? "").trim(),
+    attachments: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -936,7 +1036,15 @@ export async function createProjectExpense(input: {
 export async function updateProjectExpense(
   expenseId: string,
   data: Partial<
-    Pick<ProjectExpense, "amount" | "description" | "category" | "expenseDate">
+    Pick<
+      ProjectExpense,
+      | "amount"
+      | "description"
+      | "category"
+      | "expenseDate"
+      | "invoiceNumber"
+      | "attachments"
+    >
   >,
 ): Promise<ProjectExpense> {
   const store = await load();
@@ -946,6 +1054,12 @@ export async function updateProjectExpense(
   if (data.description !== undefined) expense.description = data.description.trim();
   if (data.category !== undefined) expense.category = data.category;
   if (data.expenseDate !== undefined) expense.expenseDate = data.expenseDate;
+  if (data.invoiceNumber !== undefined) {
+    expense.invoiceNumber = data.invoiceNumber.trim();
+  }
+  if (data.attachments !== undefined) {
+    expense.attachments = data.attachments.map((a) => ({ ...a }));
+  }
   expense.updatedAt = new Date();
   await save(store);
   return expense;
@@ -962,6 +1076,81 @@ export async function getProjectExpenseById(
 ): Promise<ProjectExpense | null> {
   const store = await load();
   return store.projectExpenses.find((e) => e.id === expenseId) ?? null;
+}
+
+export async function listAllProjectPayments(): Promise<ProjectPayment[]> {
+  const store = await load();
+  return [...store.projectPayments].sort(
+    (a, b) => b.paymentDate.getTime() - a.paymentDate.getTime(),
+  );
+}
+
+export async function listProjectPayments(
+  projectId: string,
+): Promise<ProjectPayment[]> {
+  const store = await load();
+  return store.projectPayments
+    .filter((p) => p.projectId === projectId)
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function createProjectPayment(input: {
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  description: string;
+}): Promise<ProjectPayment> {
+  const store = await load();
+  const now = new Date();
+  const payment: ProjectPayment = {
+    id: createId("pay"),
+    projectId: input.projectId,
+    amount: input.amount,
+    paymentDate: input.paymentDate,
+    method: input.method,
+    description: input.description.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.projectPayments.push(payment);
+  await save(store);
+  return payment;
+}
+
+export async function updateProjectPayment(
+  paymentId: string,
+  data: Partial<
+    Pick<ProjectPayment, "amount" | "paymentDate" | "method" | "description">
+  >,
+): Promise<ProjectPayment> {
+  const store = await load();
+  const payment = store.projectPayments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Payment not found");
+  if (data.amount !== undefined) payment.amount = data.amount;
+  if (data.paymentDate !== undefined) payment.paymentDate = data.paymentDate;
+  if (data.method !== undefined) payment.method = data.method;
+  if (data.description !== undefined) {
+    payment.description = data.description.trim();
+  }
+  payment.updatedAt = new Date();
+  await save(store);
+  return payment;
+}
+
+export async function deleteProjectPayment(paymentId: string): Promise<void> {
+  const store = await load();
+  store.projectPayments = store.projectPayments.filter(
+    (p) => p.id !== paymentId,
+  );
+  await save(store);
+}
+
+export async function getProjectPaymentById(
+  paymentId: string,
+): Promise<ProjectPayment | null> {
+  const store = await load();
+  return store.projectPayments.find((p) => p.id === paymentId) ?? null;
 }
 
 /** Referencia registrada en el CRM para un archivo de Drive (o null). */
@@ -995,6 +1184,17 @@ export async function createAuditLog(input: {
 export async function listAuditLogs(limit = 100): Promise<AuditLog[]> {
   const store = await load();
   return [...store.auditLogs]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, limit);
+}
+
+export async function listAuditLogsByTarget(
+  target: string,
+  limit = 200,
+): Promise<AuditLog[]> {
+  const store = await load();
+  return store.auditLogs
+    .filter((log) => log.target === target)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, limit);
 }
@@ -1752,6 +1952,7 @@ export async function deleteQuote(quoteId: string): Promise<void> {
   const store = await load();
   store.quotes = store.quotes.filter((q) => q.id !== quoteId);
   store.quoteLines = store.quoteLines.filter((l) => l.quoteId !== quoteId);
+  store.quoteImages = store.quoteImages.filter((i) => i.quoteId !== quoteId);
   await save(store);
 }
 
@@ -1897,4 +2098,367 @@ export async function cloneQuoteToProject(input: {
   store.quoteLines.push(...lines);
   await save(store);
   return { ...quote, lines };
+}
+
+export type PurchaseOrderInput = Pick<
+  PurchaseOrder,
+  | "orderDate"
+  | "supplierId"
+  | "supplierName"
+  | "supplierRut"
+  | "supplierAddress"
+  | "supplierDetails"
+  | "deliveryAddress"
+  | "deliveryMode"
+  | "requestedBy"
+  | "deliveryDate"
+  | "notes"
+  | "lines"
+>;
+
+export type PurchaseOrderPatch = Partial<
+  PurchaseOrderInput &
+    Pick<
+      PurchaseOrder,
+      | "status"
+      | "expenseId"
+      | "actualAmount"
+      | "registeredAt"
+      | "invoiceNumber"
+    >
+>;
+
+export async function listPurchaseOrdersByProject(
+  projectId: string,
+): Promise<PurchaseOrder[]> {
+  const store = await load();
+  return store.purchaseOrders
+    .filter((o) => o.projectId === projectId)
+    .sort((a, b) => b.number - a.number);
+}
+
+export async function getPurchaseOrderById(
+  orderId: string,
+): Promise<PurchaseOrder | null> {
+  const store = await load();
+  return store.purchaseOrders.find((o) => o.id === orderId) ?? null;
+}
+
+export async function findPurchaseOrderByExpenseId(
+  expenseId: string,
+): Promise<PurchaseOrder | null> {
+  const store = await load();
+  return store.purchaseOrders.find((o) => o.expenseId === expenseId) ?? null;
+}
+
+export async function createPurchaseOrder(
+  input: PurchaseOrderInput & { projectId: string },
+): Promise<PurchaseOrder> {
+  const store = await load();
+  store.purchaseOrderValue += 1;
+  const now = new Date();
+  const order: PurchaseOrder = {
+    id: createId("oc"),
+    projectId: input.projectId,
+    number: store.purchaseOrderValue,
+    status: "PENDIENTE",
+    orderDate: input.orderDate,
+    supplierId: input.supplierId,
+    supplierName: input.supplierName.trim(),
+    supplierRut: input.supplierRut.trim(),
+    supplierAddress: input.supplierAddress.trim(),
+    supplierDetails: input.supplierDetails.trim(),
+    deliveryAddress: input.deliveryAddress.trim(),
+    deliveryMode: input.deliveryMode,
+    requestedBy: input.requestedBy.trim(),
+    deliveryDate: input.deliveryDate,
+    notes: input.notes.trim(),
+    lines: input.lines.map((line) => ({ ...line })),
+    expenseId: null,
+    actualAmount: null,
+    invoiceNumber: "",
+    registeredAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.purchaseOrders.push(order);
+  await save(store);
+  return { ...order };
+}
+
+export async function updatePurchaseOrder(
+  orderId: string,
+  data: PurchaseOrderPatch,
+): Promise<PurchaseOrder> {
+  const store = await load();
+  const index = store.purchaseOrders.findIndex((o) => o.id === orderId);
+  if (index < 0) throw new Error("Purchase order not found");
+  const patch = Object.fromEntries(
+    Object.entries(data).filter(([, value]) => value !== undefined),
+  ) as PurchaseOrderPatch;
+  const next: PurchaseOrder = {
+    ...store.purchaseOrders[index],
+    ...patch,
+    updatedAt: new Date(),
+  };
+  store.purchaseOrders[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deletePurchaseOrder(orderId: string): Promise<void> {
+  const store = await load();
+  store.purchaseOrders = store.purchaseOrders.filter((o) => o.id !== orderId);
+  await save(store);
+}
+
+export type SupplierInput = Pick<
+  Supplier,
+  "name" | "rut" | "address" | "contactName" | "phone" | "email"
+>;
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  const store = await load();
+  return [...store.suppliers].sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function getSupplierById(id: string): Promise<Supplier | null> {
+  const store = await load();
+  return store.suppliers.find((s) => s.id === id) ?? null;
+}
+
+export async function createSupplier(input: SupplierInput): Promise<Supplier> {
+  const store = await load();
+  const now = new Date();
+  const supplier: Supplier = {
+    id: createId("sup"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.suppliers.push(supplier);
+  await save(store);
+  return { ...supplier };
+}
+
+export async function updateSupplier(
+  id: string,
+  input: SupplierInput,
+): Promise<Supplier> {
+  const store = await load();
+  const index = store.suppliers.findIndex((s) => s.id === id);
+  if (index < 0) throw new Error("Supplier not found");
+  const next = { ...store.suppliers[index], ...input, updatedAt: new Date() };
+  store.suppliers[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  const store = await load();
+  store.suppliers = store.suppliers.filter((s) => s.id !== id);
+  store.supplierPrices = store.supplierPrices.filter((p) => p.supplierId !== id);
+  await save(store);
+}
+
+export type SupplierPriceInput = Pick<
+  SupplierPrice,
+  "supplierId" | "materialId" | "price" | "note"
+>;
+
+export async function listSupplierPrices(): Promise<SupplierPrice[]> {
+  const store = await load();
+  return store.supplierPrices.map((p) => ({ ...p }));
+}
+
+export async function getSupplierPriceById(
+  id: string,
+): Promise<SupplierPrice | null> {
+  const store = await load();
+  const found = store.supplierPrices.find((p) => p.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createSupplierPrice(
+  input: SupplierPriceInput,
+): Promise<SupplierPrice> {
+  const store = await load();
+  const now = new Date();
+  const price: SupplierPrice = {
+    id: createId("sprice"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.supplierPrices.push(price);
+  await save(store);
+  return { ...price };
+}
+
+export async function updateSupplierPrice(
+  id: string,
+  input: Pick<SupplierPrice, "price" | "note">,
+): Promise<SupplierPrice> {
+  const store = await load();
+  const index = store.supplierPrices.findIndex((p) => p.id === id);
+  if (index < 0) throw new Error("Supplier price not found");
+  const next = { ...store.supplierPrices[index], ...input, updatedAt: new Date() };
+  store.supplierPrices[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteSupplierPrice(id: string): Promise<void> {
+  const store = await load();
+  store.supplierPrices = store.supplierPrices.filter((p) => p.id !== id);
+  await save(store);
+}
+
+export type RoofDraftWrite = Pick<
+  RoofDraft,
+  | "title"
+  | "projectId"
+  | "quoteId"
+  | "showInQuote"
+  | "showCostsInQuote"
+  | "showSchemeInQuote"
+  | "showMaterialsInQuote"
+  | "input"
+  | "snapshot"
+>;
+
+export async function listRoofDrafts(): Promise<RoofDraft[]> {
+  const store = await load();
+  return store.roofDrafts
+    .map((d) => ({ ...d }))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export async function getRoofDraftById(id: string): Promise<RoofDraft | null> {
+  const store = await load();
+  const found = store.roofDrafts.find((d) => d.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createRoofDraft(input: RoofDraftWrite): Promise<RoofDraft> {
+  const store = await load();
+  const now = new Date();
+  const draft: RoofDraft = {
+    id: createId("roof"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.roofDrafts.push(draft);
+  await save(store);
+  return { ...draft };
+}
+
+export async function updateRoofDraft(
+  id: string,
+  input: Partial<RoofDraftWrite>,
+): Promise<RoofDraft> {
+  const store = await load();
+  const index = store.roofDrafts.findIndex((d) => d.id === id);
+  if (index < 0) throw new Error("Roof draft not found");
+  const next = { ...store.roofDrafts[index], ...input, updatedAt: new Date() };
+  store.roofDrafts[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteRoofDraft(id: string): Promise<void> {
+  const store = await load();
+  store.roofDrafts = store.roofDrafts.filter((d) => d.id !== id);
+  await save(store);
+}
+
+export async function getRoofOptimizerSettings(): Promise<RoofOptimizerSettings> {
+  const store = await load();
+  return store.roofOptimizerSettings
+    ? { ...store.roofOptimizerSettings }
+    : { slots: {}, updatedAt: new Date(0) };
+}
+
+export async function updateRoofOptimizerSettings(
+  slots: Record<string, string>,
+): Promise<RoofOptimizerSettings> {
+  const store = await load();
+  store.roofOptimizerSettings = { slots: { ...slots }, updatedAt: new Date() };
+  await save(store);
+  return { ...store.roofOptimizerSettings };
+}
+
+// Imágenes de la cotización ------------------------------------------------
+
+function withoutData(image: QuoteImageWithData): QuoteImage {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { dataBase64, ...rest } = image;
+  return { ...rest };
+}
+
+function sortQuoteImages<T extends QuoteImage>(list: T[]): T[] {
+  return list.sort(
+    (a, b) => a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+export async function listQuoteImages(quoteId: string): Promise<QuoteImage[]> {
+  const store = await load();
+  return sortQuoteImages(
+    store.quoteImages.filter((i) => i.quoteId === quoteId).map(withoutData),
+  );
+}
+
+export async function listQuoteImagesWithData(
+  quoteId: string,
+): Promise<QuoteImageWithData[]> {
+  const store = await load();
+  return sortQuoteImages(
+    store.quoteImages.filter((i) => i.quoteId === quoteId).map((i) => ({ ...i })),
+  );
+}
+
+export async function getQuoteImageById(
+  id: string,
+): Promise<QuoteImageWithData | null> {
+  const store = await load();
+  const found = store.quoteImages.find((i) => i.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createQuoteImage(
+  input: Omit<QuoteImageWithData, "id" | "createdAt">,
+): Promise<QuoteImage> {
+  const store = await load();
+  const image: QuoteImageWithData = {
+    ...input,
+    id: createId("qim"),
+    createdAt: new Date(),
+  };
+  store.quoteImages.push(image);
+  await save(store);
+  return withoutData(image);
+}
+
+export async function updateQuoteImage(
+  id: string,
+  data: Partial<Pick<QuoteImage, "caption" | "order">>,
+): Promise<QuoteImage> {
+  const store = await load();
+  const index = store.quoteImages.findIndex((i) => i.id === id);
+  if (index < 0) throw new Error("Quote image not found");
+  const next = {
+    ...store.quoteImages[index],
+    ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)),
+  };
+  store.quoteImages[index] = next;
+  await save(store);
+  return withoutData(next);
+}
+
+export async function deleteQuoteImage(id: string): Promise<void> {
+  const store = await load();
+  store.quoteImages = store.quoteImages.filter((i) => i.id !== id);
+  await save(store);
 }

@@ -22,10 +22,23 @@ import type {
   PipelineStage,
   Project,
   ProjectClosingOutcome,
+  ExpenseAttachment,
   ProjectExpense,
   ProjectExpenseCategory,
+  ProjectPayment,
+  ProjectPaymentMethod,
+  Supplier,
+  SupplierPrice,
+  RoofDraft,
+  QuoteImage,
+  QuoteImageWithData,
+  RoofDraftInput,
+  RoofDraftSnapshot,
+  RoofOptimizerSettings,
   ProjectNote,
   ProjectStatus,
+  PurchaseOrder,
+  PurchaseOrderLine,
   ProjectWithRelations,
   Quote,
   QuoteCommercialStatus,
@@ -338,6 +351,18 @@ function mapProjectExpense(id: string, data: DocumentData): ProjectExpense {
     description: String(data.description ?? ""),
     category: (data.category ?? "OTROS") as ProjectExpenseCategory,
     expenseDate: toDate(data.expenseDate ?? data.createdAt),
+    invoiceNumber: String(data.invoiceNumber ?? ""),
+    attachments: Array.isArray(data.attachments)
+      ? data.attachments.map(
+          (raw: Record<string, unknown>): ExpenseAttachment => ({
+            driveFileId: String(raw.driveFileId ?? ""),
+            name: String(raw.name ?? ""),
+            mimeType: raw.mimeType ? String(raw.mimeType) : null,
+            webViewLink: raw.webViewLink ? String(raw.webViewLink) : null,
+            uploadedAt: toDate(raw.uploadedAt),
+          }),
+        )
+      : [],
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt ?? data.createdAt),
   };
@@ -369,6 +394,7 @@ export async function createProjectExpense(input: {
   description: string;
   category: ProjectExpenseCategory;
   expenseDate: Date;
+  invoiceNumber?: string;
 }): Promise<ProjectExpense> {
   const id = createId("exp");
   const now = new Date();
@@ -378,6 +404,8 @@ export async function createProjectExpense(input: {
     description: input.description.trim(),
     category: input.category,
     expenseDate: input.expenseDate,
+    invoiceNumber: (input.invoiceNumber ?? "").trim(),
+    attachments: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -388,7 +416,15 @@ export async function createProjectExpense(input: {
 export async function updateProjectExpense(
   expenseId: string,
   data: Partial<
-    Pick<ProjectExpense, "amount" | "description" | "category" | "expenseDate">
+    Pick<
+      ProjectExpense,
+      | "amount"
+      | "description"
+      | "category"
+      | "expenseDate"
+      | "invoiceNumber"
+      | "attachments"
+    >
   >,
 ): Promise<ProjectExpense> {
   const ref = getAdminDb().collection("projectExpenses").doc(expenseId);
@@ -400,6 +436,8 @@ export async function updateProjectExpense(
       description: data.description?.trim(),
       category: data.category,
       expenseDate: data.expenseDate,
+      invoiceNumber: data.invoiceNumber?.trim(),
+      attachments: data.attachments?.map((a) => ({ ...a })),
       updatedAt: new Date(),
     }),
   );
@@ -420,6 +458,269 @@ export async function getProjectExpenseById(
     .get();
   if (!snap.exists) return null;
   return mapProjectExpense(snap.id, snap.data()!);
+}
+
+function mapProjectPayment(id: string, data: DocumentData): ProjectPayment {
+  return {
+    id,
+    projectId: data.projectId,
+    amount: Number(data.amount ?? 0),
+    paymentDate: toDate(data.paymentDate ?? data.createdAt),
+    method: (data.method ?? "TRANSFERENCIA") as ProjectPaymentMethod,
+    description: String(data.description ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export async function listAllProjectPayments(): Promise<ProjectPayment[]> {
+  const docs = await readCollection("projectPayments");
+  return docs
+    .map((d) => mapProjectPayment(d.id, d.data))
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function listProjectPayments(
+  projectId: string,
+): Promise<ProjectPayment[]> {
+  const snap = await getAdminDb()
+    .collection("projectPayments")
+    .where("projectId", "==", projectId)
+    .get();
+  return snap.docs
+    .map((doc) => mapProjectPayment(doc.id, doc.data()))
+    .sort((a, b) => b.paymentDate.getTime() - a.paymentDate.getTime());
+}
+
+export async function createProjectPayment(input: {
+  projectId: string;
+  amount: number;
+  paymentDate: Date;
+  method: ProjectPaymentMethod;
+  description: string;
+}): Promise<ProjectPayment> {
+  const id = createId("pay");
+  const now = new Date();
+  const payload = {
+    projectId: input.projectId,
+    amount: input.amount,
+    paymentDate: input.paymentDate,
+    method: input.method,
+    description: input.description.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await getAdminDb().collection("projectPayments").doc(id).set(payload);
+  return mapProjectPayment(id, payload);
+}
+
+export async function updateProjectPayment(
+  paymentId: string,
+  data: Partial<
+    Pick<ProjectPayment, "amount" | "paymentDate" | "method" | "description">
+  >,
+): Promise<ProjectPayment> {
+  const ref = getAdminDb().collection("projectPayments").doc(paymentId);
+  const existing = await ref.get();
+  if (!existing.exists) throw new Error("Payment not found");
+  await ref.update(
+    stripUndefined({
+      amount: data.amount,
+      paymentDate: data.paymentDate,
+      method: data.method,
+      description: data.description?.trim(),
+      updatedAt: new Date(),
+    }),
+  );
+  const fresh = await ref.get();
+  return mapProjectPayment(fresh.id, fresh.data()!);
+}
+
+export async function deleteProjectPayment(paymentId: string): Promise<void> {
+  await getAdminDb().collection("projectPayments").doc(paymentId).delete();
+}
+
+export async function getProjectPaymentById(
+  paymentId: string,
+): Promise<ProjectPayment | null> {
+  const snap = await getAdminDb()
+    .collection("projectPayments")
+    .doc(paymentId)
+    .get();
+  if (!snap.exists) return null;
+  return mapProjectPayment(snap.id, snap.data()!);
+}
+
+function mapPurchaseOrderLine(raw: unknown): PurchaseOrderLine {
+  const data = (raw ?? {}) as Record<string, unknown>;
+  const unit = String(data.unit ?? "UD");
+  return {
+    materialId: data.materialId ? String(data.materialId) : null,
+    name: String(data.name ?? ""),
+    categoryName: String(data.categoryName ?? ""),
+    unit: (["ML", "M2", "M3", "UD", "D"].includes(unit)
+      ? unit
+      : "UD") as MaterialUnit,
+    quantity: Number(data.quantity ?? 0),
+  };
+}
+
+function mapPurchaseOrder(id: string, data: DocumentData): PurchaseOrder {
+  return {
+    id,
+    projectId: String(data.projectId ?? ""),
+    number: Number(data.number ?? 0),
+    status: data.status === "REGISTRADA" ? "REGISTRADA" : "PENDIENTE",
+    orderDate: toDate(data.orderDate ?? data.createdAt),
+    supplierId: data.supplierId ? String(data.supplierId) : null,
+    supplierName: String(data.supplierName ?? ""),
+    supplierRut: String(data.supplierRut ?? ""),
+    supplierAddress: String(data.supplierAddress ?? ""),
+    supplierDetails: String(data.supplierDetails ?? ""),
+    deliveryAddress: String(data.deliveryAddress ?? ""),
+    deliveryMode: data.deliveryMode === "RETIRO" ? "RETIRO" : "DESPACHO",
+    requestedBy: String(data.requestedBy ?? ""),
+    deliveryDate: data.deliveryDate ? toDate(data.deliveryDate) : null,
+    notes: String(data.notes ?? ""),
+    lines: Array.isArray(data.lines) ? data.lines.map(mapPurchaseOrderLine) : [],
+    expenseId: data.expenseId ? String(data.expenseId) : null,
+    actualAmount:
+      data.actualAmount == null ? null : Number(data.actualAmount),
+    invoiceNumber: String(data.invoiceNumber ?? ""),
+    registeredAt: data.registeredAt ? toDate(data.registeredAt) : null,
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type PurchaseOrderInput = Pick<
+  PurchaseOrder,
+  | "orderDate"
+  | "supplierId"
+  | "supplierName"
+  | "supplierRut"
+  | "supplierAddress"
+  | "supplierDetails"
+  | "deliveryAddress"
+  | "deliveryMode"
+  | "requestedBy"
+  | "deliveryDate"
+  | "notes"
+  | "lines"
+>;
+
+export type PurchaseOrderPatch = Partial<
+  PurchaseOrderInput &
+    Pick<
+      PurchaseOrder,
+      | "status"
+      | "expenseId"
+      | "actualAmount"
+      | "registeredAt"
+      | "invoiceNumber"
+    >
+>;
+
+export async function listPurchaseOrdersByProject(
+  projectId: string,
+): Promise<PurchaseOrder[]> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .where("projectId", "==", projectId)
+    .get();
+  return snap.docs
+    .map((doc) => mapPurchaseOrder(doc.id, doc.data()))
+    .sort((a, b) => b.number - a.number);
+}
+
+export async function getPurchaseOrderById(
+  orderId: string,
+): Promise<PurchaseOrder | null> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .doc(orderId)
+    .get();
+  if (!snap.exists) return null;
+  return mapPurchaseOrder(snap.id, snap.data()!);
+}
+
+export async function findPurchaseOrderByExpenseId(
+  expenseId: string,
+): Promise<PurchaseOrder | null> {
+  const snap = await getAdminDb()
+    .collection("purchaseOrders")
+    .where("expenseId", "==", expenseId)
+    .limit(1)
+    .get();
+  const doc = snap.docs[0];
+  return doc ? mapPurchaseOrder(doc.id, doc.data()) : null;
+}
+
+export async function createPurchaseOrder(
+  input: PurchaseOrderInput & { projectId: string },
+): Promise<PurchaseOrder> {
+  const db = getAdminDb();
+  const seqRef = db.collection("meta").doc("purchaseOrderSequence");
+  const id = createId("oc");
+  const ref = db.collection("purchaseOrders").doc(id);
+  const now = new Date();
+  const payload = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(seqRef);
+    const number = (snap.exists ? Number(snap.data()?.value ?? 0) : 0) + 1;
+    tx.set(
+      seqRef,
+      { value: number, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+    const data = {
+      projectId: input.projectId,
+      number,
+      status: "PENDIENTE",
+      orderDate: input.orderDate,
+      supplierId: input.supplierId,
+      supplierName: input.supplierName.trim(),
+      supplierRut: input.supplierRut.trim(),
+      supplierAddress: input.supplierAddress.trim(),
+      supplierDetails: input.supplierDetails.trim(),
+      deliveryAddress: input.deliveryAddress.trim(),
+      deliveryMode: input.deliveryMode,
+      requestedBy: input.requestedBy.trim(),
+      deliveryDate: input.deliveryDate,
+      notes: input.notes.trim(),
+      lines: input.lines.map((line) => ({ ...line })),
+      expenseId: null,
+      actualAmount: null,
+      invoiceNumber: "",
+      registeredAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    tx.set(ref, data);
+    return data;
+  });
+  return mapPurchaseOrder(id, payload);
+}
+
+export async function updatePurchaseOrder(
+  orderId: string,
+  data: PurchaseOrderPatch,
+): Promise<PurchaseOrder> {
+  const ref = getAdminDb().collection("purchaseOrders").doc(orderId);
+  const existing = await ref.get();
+  if (!existing.exists) throw new Error("Purchase order not found");
+  await ref.update(
+    stripUndefined({
+      ...data,
+      lines: data.lines?.map((line) => ({ ...line })),
+      updatedAt: new Date(),
+    }),
+  );
+  const fresh = await ref.get();
+  return mapPurchaseOrder(fresh.id, fresh.data()!);
+}
+
+export async function deletePurchaseOrder(orderId: string): Promise<void> {
+  await getAdminDb().collection("purchaseOrders").doc(orderId).delete();
 }
 
 export async function getProjectNoteById(
@@ -489,6 +790,32 @@ export async function listAuditLogs(limit = 100): Promise<AuditLog[]> {
       createdAt: toDate(data.createdAt),
     };
   });
+}
+
+/** Registros de auditoría de un proyecto (u otra entidad), más recientes primero. */
+export async function listAuditLogsByTarget(
+  target: string,
+  limit = 200,
+): Promise<AuditLog[]> {
+  // Solo filtro por igualdad (índice automático); se ordena en memoria.
+  const snap = await getAdminDb()
+    .collection("auditLogs")
+    .where("target", "==", target)
+    .limit(limit)
+    .get();
+  return snap.docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        action: data.action as AuditAction,
+        actorEmail: data.actorEmail ?? "",
+        target: data.target ?? null,
+        detail: data.detail ?? null,
+        createdAt: toDate(data.createdAt),
+      };
+    })
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 export async function createFileRef(input: {
@@ -1003,6 +1330,8 @@ export async function hardDeleteProject(id: string): Promise<void> {
   for (const collection of [
     "projectNotes",
     "projectExpenses",
+    "projectPayments",
+    "purchaseOrders",
     "visits",
     "fileRefs",
   ]) {
@@ -1015,6 +1344,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
 
   batch.delete(db.collection("projects").doc(id));
   await batch.commit();
+  await deleteQuoteImagesWhere("projectId", id);
 }
 
 export async function hardDeleteClient(id: string): Promise<void> {
@@ -2271,6 +2601,7 @@ export async function deleteQuote(quoteId: string): Promise<void> {
   for (const doc of lines.docs) batch.delete(doc.ref);
   batch.delete(db.collection("quotes").doc(quoteId));
   await batch.commit();
+  await deleteQuoteImagesWhere("quoteId", quoteId);
 }
 
 export async function addQuoteLines(input: {
@@ -2435,4 +2766,330 @@ export async function cloneQuoteToProject(input: {
 
   await batch.commit();
   return { ...mapQuote(id, quotePayload), lines };
+}
+
+function mapSupplier(id: string, data: DocumentData): Supplier {
+  return {
+    id,
+    name: String(data.name ?? ""),
+    rut: String(data.rut ?? ""),
+    address: String(data.address ?? ""),
+    contactName: String(data.contactName ?? ""),
+    phone: String(data.phone ?? ""),
+    email: String(data.email ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type SupplierInput = Pick<
+  Supplier,
+  "name" | "rut" | "address" | "contactName" | "phone" | "email"
+>;
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  const docs = await readCollection("suppliers");
+  return docs
+    .map((d) => mapSupplier(d.id, d.data))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function getSupplierById(id: string): Promise<Supplier | null> {
+  const snap = await getAdminDb().collection("suppliers").doc(id).get();
+  if (!snap.exists) return null;
+  return mapSupplier(snap.id, snap.data()!);
+}
+
+export async function createSupplier(input: SupplierInput): Promise<Supplier> {
+  const id = createId("sup");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("suppliers").doc(id).set(payload);
+  return mapSupplier(id, payload);
+}
+
+export async function updateSupplier(
+  id: string,
+  input: SupplierInput,
+): Promise<Supplier> {
+  const ref = getAdminDb().collection("suppliers").doc(id);
+  await ref.update({ ...input, updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapSupplier(fresh.id, fresh.data()!);
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  const db = getAdminDb();
+  const prices = await db
+    .collection("supplierPrices")
+    .where("supplierId", "==", id)
+    .get();
+  const batch = db.batch();
+  prices.docs.forEach((doc) => batch.delete(doc.ref));
+  batch.delete(db.collection("suppliers").doc(id));
+  await batch.commit();
+  invalidateQueryCache("collection:supplierPrices");
+}
+
+function mapSupplierPrice(id: string, data: DocumentData): SupplierPrice {
+  return {
+    id,
+    supplierId: String(data.supplierId ?? ""),
+    materialId: String(data.materialId ?? ""),
+    price: Number(data.price ?? 0),
+    note: String(data.note ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type SupplierPriceInput = Pick<
+  SupplierPrice,
+  "supplierId" | "materialId" | "price" | "note"
+>;
+
+export async function listSupplierPrices(): Promise<SupplierPrice[]> {
+  const docs = await readCollection("supplierPrices");
+  return docs.map((d) => mapSupplierPrice(d.id, d.data));
+}
+
+export async function getSupplierPriceById(
+  id: string,
+): Promise<SupplierPrice | null> {
+  const snap = await getAdminDb().collection("supplierPrices").doc(id).get();
+  if (!snap.exists) return null;
+  return mapSupplierPrice(snap.id, snap.data()!);
+}
+
+export async function createSupplierPrice(
+  input: SupplierPriceInput,
+): Promise<SupplierPrice> {
+  const id = createId("sprice");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("supplierPrices").doc(id).set(payload);
+  return mapSupplierPrice(id, payload);
+}
+
+export async function updateSupplierPrice(
+  id: string,
+  input: Pick<SupplierPrice, "price" | "note">,
+): Promise<SupplierPrice> {
+  const ref = getAdminDb().collection("supplierPrices").doc(id);
+  await ref.update({ ...input, updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapSupplierPrice(fresh.id, fresh.data()!);
+}
+
+export async function deleteSupplierPrice(id: string): Promise<void> {
+  await getAdminDb().collection("supplierPrices").doc(id).delete();
+}
+
+function parseJsonField<T>(value: unknown): T | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Firestore no admite arreglos dentro de arreglos (los puntos del dibujo), así
+ * que los datos y el resultado del borrador se guardan como texto JSON.
+ */
+function roofDraftPayload(input: Partial<RoofDraftWrite>) {
+  const { input: draftInput, snapshot, ...rest } = input;
+  return stripUndefined({
+    ...rest,
+    inputJson: draftInput === undefined ? undefined : JSON.stringify(draftInput),
+    snapshotJson:
+      snapshot === undefined ? undefined : snapshot ? JSON.stringify(snapshot) : null,
+  });
+}
+
+function mapRoofDraft(id: string, data: DocumentData): RoofDraft {
+  return {
+    id,
+    title: String(data.title ?? ""),
+    projectId: data.projectId ? String(data.projectId) : null,
+    quoteId: data.quoteId ? String(data.quoteId) : null,
+    showInQuote: Boolean(data.showInQuote),
+    showCostsInQuote: Boolean(data.showCostsInQuote),
+    // Borradores antiguos no tienen estos campos: se muestran ambos.
+    showSchemeInQuote: data.showSchemeInQuote !== false,
+    showMaterialsInQuote: data.showMaterialsInQuote !== false,
+    input: parseJsonField<RoofDraftInput>(data.inputJson)!,
+    snapshot: parseJsonField<RoofDraftSnapshot>(data.snapshotJson),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export type RoofDraftWrite = Pick<
+  RoofDraft,
+  | "title"
+  | "projectId"
+  | "quoteId"
+  | "showInQuote"
+  | "showCostsInQuote"
+  | "showSchemeInQuote"
+  | "showMaterialsInQuote"
+  | "input"
+  | "snapshot"
+>;
+
+export async function listRoofDrafts(): Promise<RoofDraft[]> {
+  const docs = await readCollection("roofDrafts");
+  return docs
+    .map((d) => mapRoofDraft(d.id, d.data))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export async function getRoofDraftById(id: string): Promise<RoofDraft | null> {
+  const snap = await getAdminDb().collection("roofDrafts").doc(id).get();
+  if (!snap.exists) return null;
+  return mapRoofDraft(snap.id, snap.data()!);
+}
+
+export async function createRoofDraft(input: RoofDraftWrite): Promise<RoofDraft> {
+  const id = createId("roof");
+  const now = new Date();
+  const payload = { ...roofDraftPayload(input), createdAt: now, updatedAt: now };
+  await getAdminDb().collection("roofDrafts").doc(id).set(payload);
+  return mapRoofDraft(id, payload);
+}
+
+export async function updateRoofDraft(
+  id: string,
+  input: Partial<RoofDraftWrite>,
+): Promise<RoofDraft> {
+  const ref = getAdminDb().collection("roofDrafts").doc(id);
+  await ref.update({ ...roofDraftPayload(input), updatedAt: new Date() });
+  const fresh = await ref.get();
+  return mapRoofDraft(fresh.id, fresh.data()!);
+}
+
+export async function deleteRoofDraft(id: string): Promise<void> {
+  await getAdminDb().collection("roofDrafts").doc(id).delete();
+}
+
+export async function getRoofOptimizerSettings(): Promise<RoofOptimizerSettings> {
+  const snap = await getAdminDb().collection("meta").doc("roofOptimizer").get();
+  const data = snap.exists ? snap.data() : undefined;
+  const slots: Record<string, string> = {};
+  if (data?.slots && typeof data.slots === "object") {
+    for (const [key, value] of Object.entries(data.slots)) {
+      if (typeof value === "string" && value) slots[key] = value;
+    }
+  }
+  return {
+    slots,
+    updatedAt: data?.updatedAt ? toDate(data.updatedAt) : new Date(0),
+  };
+}
+
+export async function updateRoofOptimizerSettings(
+  slots: Record<string, string>,
+): Promise<RoofOptimizerSettings> {
+  const now = new Date();
+  await getAdminDb()
+    .collection("meta")
+    .doc("roofOptimizer")
+    .set({ slots, updatedAt: now });
+  return { slots, updatedAt: now };
+}
+
+// ---------------------------------------------------------------------------
+// Imágenes de la cotización. El contenido va en base64 dentro del documento
+// (máx. ~700 KB por imagen: el navegador la comprime antes de subirla), así
+// funciona sin Drive y el PDF se arma sin descargas extra. No se cachean: se
+// leen por cotización.
+
+function mapQuoteImage(id: string, data: DocumentData): QuoteImage {
+  return {
+    id,
+    quoteId: String(data.quoteId ?? ""),
+    projectId: String(data.projectId ?? ""),
+    caption: String(data.caption ?? ""),
+    mimeType: data.mimeType === "image/png" ? "image/png" : "image/jpeg",
+    width: Number(data.width ?? 0),
+    height: Number(data.height ?? 0),
+    size: Number(data.size ?? 0),
+    order: Number(data.order ?? 0),
+    createdAt: toDate(data.createdAt),
+  };
+}
+
+function sortQuoteImages<T extends QuoteImage>(list: T[]): T[] {
+  return list.sort(
+    (a, b) => a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+export async function listQuoteImages(quoteId: string): Promise<QuoteImage[]> {
+  const snap = await getAdminDb()
+    .collection("quoteImages")
+    .where("quoteId", "==", quoteId)
+    .select("quoteId", "projectId", "caption", "mimeType", "width", "height", "size", "order", "createdAt")
+    .get();
+  return sortQuoteImages(snap.docs.map((d) => mapQuoteImage(d.id, d.data())));
+}
+
+export async function listQuoteImagesWithData(
+  quoteId: string,
+): Promise<QuoteImageWithData[]> {
+  const snap = await getAdminDb()
+    .collection("quoteImages")
+    .where("quoteId", "==", quoteId)
+    .get();
+  return sortQuoteImages(
+    snap.docs.map((d) => ({
+      ...mapQuoteImage(d.id, d.data()),
+      dataBase64: String(d.data().dataBase64 ?? ""),
+    })),
+  );
+}
+
+export async function getQuoteImageById(
+  id: string,
+): Promise<QuoteImageWithData | null> {
+  const snap = await getAdminDb().collection("quoteImages").doc(id).get();
+  if (!snap.exists) return null;
+  const data = snap.data()!;
+  return { ...mapQuoteImage(snap.id, data), dataBase64: String(data.dataBase64 ?? "") };
+}
+
+export async function createQuoteImage(
+  input: Omit<QuoteImageWithData, "id" | "createdAt">,
+): Promise<QuoteImage> {
+  const id = createId("qim");
+  const payload = { ...input, createdAt: new Date() };
+  await getAdminDb().collection("quoteImages").doc(id).set(payload);
+  return mapQuoteImage(id, payload);
+}
+
+export async function updateQuoteImage(
+  id: string,
+  data: Partial<Pick<QuoteImage, "caption" | "order">>,
+): Promise<QuoteImage> {
+  const ref = getAdminDb().collection("quoteImages").doc(id);
+  await ref.update(stripUndefined(data));
+  const fresh = await ref.get();
+  return mapQuoteImage(fresh.id, fresh.data()!);
+}
+
+export async function deleteQuoteImage(id: string): Promise<void> {
+  await getAdminDb().collection("quoteImages").doc(id).delete();
+}
+
+async function deleteQuoteImagesWhere(field: "quoteId" | "projectId", value: string) {
+  const db = getAdminDb();
+  const snap = await db.collection("quoteImages").where(field, "==", value).get();
+  // Lotes chicos: cada documento puede pesar casi 1 MB.
+  for (let i = 0; i < snap.docs.length; i += 20) {
+    const batch = db.batch();
+    for (const doc of snap.docs.slice(i, i + 20)) batch.delete(doc.ref);
+    await batch.commit();
+  }
 }

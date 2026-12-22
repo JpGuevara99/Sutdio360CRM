@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { EntityCode } from "@/components/crm/EntityCode";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import { useMemo, useState } from "react";
 
 export type TrashItem = {
@@ -102,7 +104,7 @@ export function TrashClient({
               type="button"
               disabled={items.length === 0 || busy !== null}
               onClick={() => setPending({ type: "purge-all" })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#d93025]/40 px-3.5 py-1.5 text-sm font-medium text-[#d93025] transition hover:bg-[#d93025]/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-danger/40 px-3.5 py-1.5 text-sm font-medium text-danger transition hover:bg-danger-solid-hover/10 disabled:opacity-50"
             >
               <TrashIcon />
               Eliminar permanentemente
@@ -120,7 +122,7 @@ export function TrashClient({
       </p>
 
       {error ? (
-        <p className="shrink-0 rounded-lg border border-[#d93025]/40 bg-[#d93025]/10 px-3 py-2 text-sm text-[#d93025]">
+        <p className="shrink-0 rounded-lg border border-danger/40 bg-danger-solid/10 px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}
@@ -234,8 +236,9 @@ function TrashGroup({
             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
           >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">
-                {item.code} · {item.title}
+              <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+                <span className="truncate">{item.title}</span>
+                <EntityCode code={item.code} />
               </p>
               {item.subtitle ? (
                 <p className="truncate text-xs text-muted">{item.subtitle}</p>
@@ -244,14 +247,16 @@ function TrashGroup({
                 <p className="mt-0.5 truncate text-xs text-muted">
                   {item.children.length}{" "}
                   {item.children.length === 1 ? "proyecto" : "proyectos"}:{" "}
-                  {item.children.map((child) => child.code).join(", ")}
+                  {item.children
+                    .map((child) => `${child.title} (${shortEntityCode(child.code)})`)
+                    .join(", ")}
                 </p>
               ) : null}
             </div>
             <div className="flex items-center gap-3">
               <span
                 className={`text-xs ${
-                  item.daysLeft <= 7 ? "text-[#d93025]" : "text-muted"
+                  item.daysLeft <= 7 ? "text-danger" : "text-muted"
                 }`}
               >
                 {item.daysLeft === 0
@@ -307,7 +312,7 @@ function PurgeConfirmModal({
     ? "Restaurar todos los elementos"
     : pending.type === "purge-all"
       ? "Eliminar permanentemente todo"
-      : `Eliminar permanentemente ${pending.item.code}`;
+      : `Eliminar permanentemente ${pending.item.title} (${shortEntityCode(pending.item.code)})`;
 
   const body = isRestore
     ? "Los clientes y proyectos volverán a sus áreas, junto con sus carpetas de Drive."
@@ -331,7 +336,7 @@ function PurgeConfirmModal({
               value={word}
               onChange={(e) => setWord(e.target.value)}
               autoFocus
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-[#d93025]"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-danger"
             />
           </label>
         ) : null}
@@ -351,8 +356,8 @@ function PurgeConfirmModal({
             disabled={busy || !ready}
             className={`rounded-full px-4 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
               isRestore
-                ? "bg-[#1a73e8] hover:bg-[#1765cc]"
-                : "bg-[#d93025] hover:bg-[#b3261e]"
+                ? "bg-brand hover:bg-brand-hover"
+                : "bg-danger-solid hover:bg-danger-solid-hover"
             }`}
           >
             {busy
@@ -389,7 +394,7 @@ function IconButton({
       aria-label={label}
       className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent transition disabled:opacity-40 ${
         danger
-          ? "text-[#d93025] hover:border-[#d93025]/40 hover:bg-[#d93025]/10"
+          ? "text-danger hover:border-danger/40 hover:bg-danger-solid-hover/10"
           : "text-muted-strong hover:border-border hover:bg-hover"
       }`}
     >

@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { clientFullName, formatClp } from "@/lib/crm/labels";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import {
+  entityCodeSearchText,
+  projectDisplayName,
+  shortEntityCode,
+} from "@/lib/crm/project-codes";
+import { EntityCode } from "@/components/crm/EntityCode";
 import { canDeleteQuote } from "@/lib/crm/quote-delete";
 import {
   QUOTE_COMMERCIAL_STATUS_LABELS,
   quoteCommercialStatusClass,
 } from "@/lib/crm/quote-commercial-status";
 import { CommercialAddressModal } from "@/components/crm/CommercialAddressModal";
+import { ListPagination, usePagination } from "@/components/crm/ListPagination";
 import {
   QuoteActionIconRow,
   QuoteCloneIconButton,
@@ -58,7 +64,9 @@ export function CotizadorIndexClient({
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [addressOpen, setAddressOpen] = useState(false);
-  const [companySettings, setCompanySettings] = useState(initialCompanySettings);
+  const [companySettings, setCompanySettings] = useState(
+    initialCompanySettings,
+  );
   const [listQuery, setListQuery] = useState("");
   const [projectQuery, setProjectQuery] = useState("");
   const [createMode, setCreateMode] = useState<CreateMode>("blank");
@@ -93,11 +101,8 @@ export function CotizadorIndexClient({
     if (!q) return projects;
     return projects.filter((p) => {
       const hay =
-        `${p.publicCode} ${p.clientName} ${p.title ?? ""} ${p.address ?? ""}`.toLowerCase();
-      return (
-        hay.includes(q) ||
-        formatEntityCode(p.publicCode).toLowerCase().includes(q)
-      );
+        `${entityCodeSearchText(p.publicCode)} ${p.clientName} ${p.title ?? ""} ${p.address ?? ""}`.toLowerCase();
+      return hay.includes(q);
     });
   }, [projects, projectQuery]);
 
@@ -108,8 +113,7 @@ export function CotizadorIndexClient({
       const hay = [
         quote.quoteCode ?? "",
         quote.title,
-        quote.project.publicCode,
-        formatEntityCode(quote.project.publicCode),
+        entityCodeSearchText(quote.project.publicCode),
         clientFullName(quote.client),
         quote.project.title ?? "",
       ]
@@ -119,9 +123,14 @@ export function CotizadorIndexClient({
     });
   }, [quotes, listQuery]);
 
+  const quotesPagination = usePagination(filteredQuotes, {
+    initialPageSize: 20,
+    resetKey: listQuery,
+  });
+
   const cloneSourceOptions = useMemo(() => {
     const q = cloneCode.trim().toLowerCase().replace(/^#/, "");
-    if (!q) return quotes.slice(0, 24);
+    if (!q) return quotes;
     return quotes.filter((quote) => {
       const hay = [
         quote.quoteCode ?? "",
@@ -257,7 +266,9 @@ export function CotizadorIndexClient({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/quotes/${deletingId}`, { method: "DELETE" });
+      const res = await fetch(`/api/quotes/${deletingId}`, {
+        method: "DELETE",
+      });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(data.error ?? "No se pudo eliminar la cotización");
@@ -330,12 +341,12 @@ export function CotizadorIndexClient({
             <button
               type="button"
               onClick={() => setCreateMenuOpen((open) => !open)}
-              className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc]"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
             >
               + Nueva cotización
             </button>
             {createMenuOpen ? (
-              <div className="absolute right-0 z-20 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl">
+              <div className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden sm:left-auto sm:right-0 rounded-xl border border-border bg-surface py-1 shadow-xl">
                 <button
                   type="button"
                   onClick={() => openCreate("blank")}
@@ -382,7 +393,89 @@ export function CotizadorIndexClient({
             No hay cotizaciones que coincidan con la búsqueda.
           </p>
         ) : (
-          <div className="crm-scroll min-h-0 flex-1 overflow-auto">
+          <>
+          {/* Celular: tarjetas; tocar la tarjeta abre la cotización */}
+          <ul className="crm-scroll min-h-0 flex-1 divide-y divide-border overflow-auto md:hidden">
+            {quotesPagination.pageItems.map((quote) => {
+              const deletable = canDeleteQuote(quote.createdAt);
+              const status = quote.commercialStatus ?? "NONE";
+              const editHref = `/proyectos/${quote.projectId}/cotizador/${quote.id}?from=cotizador`;
+              return (
+                <li key={quote.id} className="px-4 py-3">
+                  <Link href={editHref} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {quoteLabel(quote)}
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        {clientFullName(quote.client)} ·{" "}
+                        {projectDisplayName({
+                          title: quote.project.title,
+                          address: quote.client.address,
+                        })}{" "}
+                        · {shortEntityCode(quote.project.publicCode)} ·{" "}
+                        {quote.status === "FINAL" ? "Final" : "Borrador"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-semibold tabular-nums text-foreground">
+                        {formatClp(quote.totalNeto)}
+                      </span>
+                      <span className="block text-[11px] text-muted">
+                        {formatInTimeZone(new Date(quote.updatedAt), TZ, "dd/MM/yy")}
+                      </span>
+                    </span>
+                  </Link>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <select
+                      value={status}
+                      onChange={(e) =>
+                        void updateCommercialStatus(
+                          quote.id,
+                          e.target.value as QuoteCommercialStatus,
+                        )
+                      }
+                      aria-label="Estado comercial"
+                      className={`min-w-0 rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none ${quoteCommercialStatusClass(status)}`}
+                    >
+                      {(
+                        Object.keys(
+                          QUOTE_COMMERCIAL_STATUS_LABELS,
+                        ) as QuoteCommercialStatus[]
+                      ).map((key) => (
+                        <option key={key} value={key}>
+                          {QUOTE_COMMERCIAL_STATUS_LABELS[key]}
+                        </option>
+                      ))}
+                    </select>
+                    <QuoteActionIconRow>
+                      <QuotePreviewIconButton
+                        href={`/proyectos/${quote.projectId}/cotizador/${quote.id}/preview?from=cotizador`}
+                      />
+                      <QuoteEditIconButton href={editHref} />
+                      <QuoteCloneIconButton
+                        onClick={() => {
+                          setError(null);
+                          setCloningId(quote.id);
+                          setCloneTargetId(quote.projectId);
+                          setProjectQuery("");
+                        }}
+                      />
+                      {deletable ? (
+                        <QuoteDeleteIconButton
+                          onClick={() => {
+                            setError(null);
+                            setDeletingId(quote.id);
+                          }}
+                        />
+                      ) : null}
+                    </QuoteActionIconRow>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="crm-scroll hidden min-h-0 flex-1 overflow-auto md:block">
             <table className="min-w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-surface-muted text-muted">
                 <tr>
@@ -390,13 +483,15 @@ export function CotizadorIndexClient({
                   <th className="px-4 py-3 font-medium">Proyecto</th>
                   <th className="px-4 py-3 font-medium">Cliente</th>
                   <th className="px-4 py-3 font-medium">Estado</th>
-                  <th className="px-4 py-3 text-right font-medium">Total neto</th>
+                  <th className="px-4 py-3 text-right font-medium">
+                    Total neto
+                  </th>
                   <th className="px-4 py-3 font-medium">Actualizado</th>
                   <th className="px-4 py-3 font-medium" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredQuotes.map((quote) => {
+                {quotesPagination.pageItems.map((quote) => {
                   const deletable = canDeleteQuote(quote.createdAt);
                   const status = quote.commercialStatus ?? "NONE";
                   return (
@@ -412,9 +507,13 @@ export function CotizadorIndexClient({
                       <td className="px-4 py-3">
                         <Link
                           href={`/proyectos/${quote.projectId}`}
-                          className="text-primary hover:underline"
+                          className="inline-flex items-center gap-2 text-foreground hover:text-primary-text hover:underline"
                         >
-                          {formatEntityCode(quote.project.publicCode)}
+                          {projectDisplayName({
+                            title: quote.project.title,
+                            address: quote.client.address,
+                          })}
+                          <EntityCode code={quote.project.publicCode} />
                         </Link>
                       </td>
                       <td className="px-4 py-3 text-muted-strong">
@@ -491,7 +590,12 @@ export function CotizadorIndexClient({
               </tbody>
             </table>
           </div>
+          </>
         )}
+        <ListPagination
+          pagination={quotesPagination}
+          itemLabel="cotizaciones"
+        />
       </div>
 
       {addressOpen ? (
@@ -613,7 +717,7 @@ export function CotizadorIndexClient({
                 type="button"
                 disabled={busy || !cloneTargetId}
                 onClick={() => void confirmClone()}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               >
                 {busy ? "Clonando…" : "Clonar"}
               </button>
@@ -724,27 +828,29 @@ function CreateQuoteModal({
                   No hay cotizaciones que coincidan
                 </p>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {quotes.map((quote) => (
-                    <button
-                      key={quote.id}
-                      type="button"
-                      onClick={() => onSelectSource(quote)}
-                      className="rounded-xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-primary-soft/40"
-                    >
-                      <p className="text-sm font-semibold text-foreground">
-                        {quoteLabel(quote)}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-strong">
-                        {formatEntityCode(quote.project.publicCode)} ·{" "}
-                        {clientFullName(quote.client)}
-                      </p>
-                      <p className="mt-2 text-sm font-medium tabular-nums text-foreground">
-                        {formatClp(quote.totalNeto)}
-                      </p>
-                    </button>
-                  ))}
-                </div>
+                <PaginatedGrid items={quotes} itemLabel="cotizaciones">
+                  {(pageQuotes) =>
+                    pageQuotes.map((quote) => (
+                      <button
+                        key={quote.id}
+                        type="button"
+                        onClick={() => onSelectSource(quote)}
+                        className="rounded-xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-primary-soft/40"
+                      >
+                        <p className="text-sm font-semibold text-foreground">
+                          {quoteLabel(quote)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-strong">
+                          {clientFullName(quote.client)} ·{" "}
+                          {shortEntityCode(quote.project.publicCode)}
+                        </p>
+                        <p className="mt-2 text-sm font-medium tabular-nums text-foreground">
+                          {formatClp(quote.totalNeto)}
+                        </p>
+                      </button>
+                    ))
+                  }
+                </PaginatedGrid>
               )}
             </div>
           </>
@@ -786,7 +892,9 @@ function CreateQuoteModal({
           </>
         )}
 
-        {error ? <p className="px-5 py-2 text-xs text-danger">{error}</p> : null}
+        {error ? (
+          <p className="px-5 py-2 text-xs text-danger">{error}</p>
+        ) : null}
 
         <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
           <button
@@ -804,7 +912,7 @@ function CreateQuoteModal({
                 busy || !selectedId || (mode === "clone" && !sourceQuote)
               }
               onClick={onSubmit}
-              className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
             >
               {busy
                 ? mode === "clone"
@@ -838,34 +946,69 @@ function ProjectCardGrid({
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {projects.map((project) => {
-        const active = selectedId === project.id;
-        return (
-          <button
-            key={project.id}
-            type="button"
-            onClick={() => onSelect(project.id)}
-            className={`rounded-xl border p-4 text-left transition ${
-              active
-                ? "border-primary bg-primary-soft/60 ring-1 ring-primary"
-                : "border-border bg-surface hover:border-primary hover:bg-primary-soft/30"
-            }`}
-          >
-            <p className="text-xs font-medium uppercase tracking-wide text-primary">
-              {formatEntityCode(project.publicCode)}
-            </p>
-            <p className="mt-1 text-sm font-semibold text-foreground">
-              {project.clientName}
-            </p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted">
-              {project.title ?? "Sin título"}
-              {project.address ? ` · ${project.address}` : ""}
-            </p>
-          </button>
-        );
-      })}
-    </div>
+    <PaginatedGrid items={projects} itemLabel="proyectos">
+      {(pageProjects) =>
+        pageProjects.map((project) => {
+          const active = selectedId === project.id;
+          return (
+            <button
+              key={project.id}
+              type="button"
+              onClick={() => onSelect(project.id)}
+              className={`rounded-xl border p-4 text-left transition ${
+                active
+                  ? "border-primary bg-primary-soft/60 ring-1 ring-primary"
+                  : "border-border bg-surface hover:border-primary hover:bg-primary-soft/30"
+              }`}
+            >
+              <p className="flex items-start justify-between gap-2 text-sm font-semibold text-foreground">
+                <span className="line-clamp-2">
+                  {projectDisplayName(project)}
+                </span>
+                <EntityCode code={project.publicCode} />
+              </p>
+              <p className="mt-1 text-sm text-muted-strong">
+                {project.clientName}
+              </p>
+              {project.title?.trim() && project.address ? (
+                <p className="mt-1 line-clamp-2 text-xs text-muted">
+                  {project.address}
+                </p>
+              ) : null}
+            </button>
+          );
+        })
+      }
+    </PaginatedGrid>
+  );
+}
+
+/** Grilla de tarjetas con paginación (para los selectores de los modales). */
+function PaginatedGrid<T>({
+  items,
+  itemLabel,
+  children,
+}: {
+  items: T[];
+  itemLabel: string;
+  children: (pageItems: T[]) => ReactNode;
+}) {
+  const pagination = usePagination(items, {
+    initialPageSize: 10,
+    resetKey: items,
+  });
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {children(pagination.pageItems)}
+      </div>
+      <ListPagination
+        pagination={pagination}
+        itemLabel={itemLabel}
+        pageSizes={[10, 20, 50]}
+        className="mt-4 border-t-0 px-0 pb-0"
+      />
+    </>
   );
 }
 

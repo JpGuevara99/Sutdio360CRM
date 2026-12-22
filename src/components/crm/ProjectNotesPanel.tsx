@@ -165,7 +165,7 @@ export function ProjectNotesPanel({
         <button
           type="submit"
           disabled={busy || !draft.trim()}
-          className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+          className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
         >
           {busy ? "Guardando…" : "Agregar nota"}
         </button>
@@ -205,7 +205,7 @@ export function ProjectNotesPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => void saveEdit()}
-                        className="rounded-full bg-[#1a73e8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1765cc] disabled:opacity-60"
+                        className="rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-60"
                       >
                         Guardar
                       </button>

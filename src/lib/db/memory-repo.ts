@@ -90,6 +90,7 @@ type StoreShape = {
   projectCodeValue: number;
   leadCodeValue: number;
   calendarSyncToken: string | null;
+  calendarEventVersions?: Record<string, string>;
   companySettings: CompanySettings | null;
   followUpSettings: FollowUpSettings | null;
 };
@@ -1393,6 +1394,21 @@ export async function getCalendarSyncToken(): Promise<string | null> {
 export async function setCalendarSyncToken(syncToken: string): Promise<void> {
   const store = await load();
   store.calendarSyncToken = syncToken;
+  await save(store);
+}
+
+export async function getCalendarEventVersions(): Promise<
+  Record<string, string>
+> {
+  const store = await load();
+  return { ...(store.calendarEventVersions ?? {}) };
+}
+
+export async function setCalendarEventVersions(
+  versions: Record<string, string>,
+): Promise<void> {
+  const store = await load();
+  store.calendarEventVersions = { ...versions };
   await save(store);
 }
 

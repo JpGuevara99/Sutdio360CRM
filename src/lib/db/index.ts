@@ -116,6 +116,7 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   updateCompanySettings: [],
   updateFollowUpSettings: [],
   setCalendarSyncToken: [],
+  setCalendarEventVersions: [],
 };
 
 function isReadOperation(name: string): boolean {

@@ -1734,6 +1734,43 @@ export async function setCalendarSyncToken(syncToken: string): Promise<void> {
     .set({ syncToken, updatedAt: new Date() }, { merge: true });
 }
 
+/**
+ * Versión (`event.updated` de Google) de cada cita ya procesada por la
+ * sincronización de Calendar. Permite saltar las citas que no cambiaron sin
+ * leer ni escribir sus proyectos: una sola lectura por sincronización.
+ */
+export async function getCalendarEventVersions(): Promise<
+  Record<string, string>
+> {
+  const snap = await getAdminDb().collection("meta").doc("calendarSync").get();
+  const raw = snap.exists ? snap.data()?.eventVersions : null;
+  if (!raw || typeof raw !== "object") return {};
+  const versions: Record<string, string> = {};
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "string") versions[id] = value;
+  }
+  return versions;
+}
+
+export async function setCalendarEventVersions(
+  versions: Record<string, string>,
+): Promise<void> {
+  // Sin merge en el mapa: así se eliminan las citas que salieron de la ventana.
+  await getAdminDb()
+    .collection("meta")
+    .doc("calendarSync")
+    .update({ eventVersions: versions, updatedAt: new Date() })
+    .catch(async () => {
+      await getAdminDb()
+        .collection("meta")
+        .doc("calendarSync")
+        .set(
+          { eventVersions: versions, updatedAt: new Date() },
+          { merge: true },
+        );
+    });
+}
+
 export function upsertStaffUser(input: {
   firebaseUid: string;
   email: string;

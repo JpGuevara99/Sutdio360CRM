@@ -4,7 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { notifyClientMatchReviews } from "@/components/crm/ClientMatchReviewHost";
 
-const AUTO_SYNC_MS = 60_000;
+/**
+ * Cada sincronización automática relee el dashboard, así que se espacia y solo
+ * corre con la pestaña visible: con el plan gratuito de Firestore cada minuto
+ * con el dashboard abierto agotaba la cuota diaria de lecturas.
+ */
+const AUTO_SYNC_MS = 5 * 60_000;
+
+// Fuera del componente: al volver al dashboard sin recargar no se repite la
+// sincronización si la última fue hace menos de AUTO_SYNC_MS.
+let lastSyncStartedAt = 0;
 
 export function SyncButtons() {
   const router = useRouter();
@@ -18,6 +27,7 @@ export function SyncButtons() {
     async (silent = false) => {
       if (busyRef.current) return;
       busyRef.current = true;
+      lastSyncStartedAt = Date.now();
       if (!silent) {
         setLoading(true);
         setMessage(null);
@@ -37,6 +47,7 @@ export function SyncButtons() {
         }
 
         const created = Number(data.created ?? 0);
+        const updated = Number(data.updated ?? 0);
         const scanned = Number(data.scanned ?? 0);
         const skipped = Number(data.skipped ?? 0);
         const label = silent ? "Auto" : "Calendar";
@@ -58,13 +69,10 @@ export function SyncButtons() {
 
         setMessage(message);
 
-        notifyClientMatchReviews();
-
-        if (created > 0 || !silent) {
-          router.refresh();
-        } else if (silent) {
-          router.refresh();
-        }
+        // Solo hay revisiones nuevas de clientes al crear proyectos, y solo
+        // vale la pena releer la página si algo cambió.
+        if (created > 0 || !silent) notifyClientMatchReviews();
+        if (created > 0 || updated > 0 || !silent) router.refresh();
       } catch {
         if (!silent) setMessage("No se pudo sincronizar Calendar");
       } finally {
@@ -78,12 +86,20 @@ export function SyncButtons() {
   useEffect(() => {
     if (!autoEnabled) return;
 
-    void runCalendarSync(true);
-    const id = window.setInterval(() => {
+    const runIfDue = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSyncStartedAt < AUTO_SYNC_MS) return;
       void runCalendarSync(true);
-    }, AUTO_SYNC_MS);
+    };
 
-    return () => window.clearInterval(id);
+    runIfDue();
+    const id = window.setInterval(runIfDue, 30_000);
+    document.addEventListener("visibilitychange", runIfDue);
+
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", runIfDue);
+    };
   }, [autoEnabled, runCalendarSync]);
 
   async function runDriveRetry() {
@@ -135,7 +151,7 @@ export function SyncButtons() {
             onChange={(e) => setAutoEnabled(e.target.checked)}
             className="accent-brand"
           />
-          Auto cada 1 min
+          Auto cada 5 min
         </label>
       </div>
       {message ? (

@@ -592,21 +592,11 @@ export function ProjectsPipeline({
       ) : null}
 
       {mode === "board" && view === "list" ? (
-        <>
-          <ProjectsListView
-            projects={filteredProjects}
-            stages={stages}
-            onEdit={openProject}
-          />
-          {hiddenClosedCount > 0 ? (
-            <p className="shrink-0 text-xs text-muted">
-              {hiddenClosedCount} proyecto{hiddenClosedCount === 1 ? "" : "s"}{" "}
-              cerrado{hiddenClosedCount === 1 ? "" : "s"} hace más de 45 días no
-              se muestra{hiddenClosedCount === 1 ? "" : "n"}, igual que en el
-              Kanban.
-            </p>
-          ) : null}
-        </>
+        <ProjectsListView
+          projects={filteredProjects}
+          stages={stages}
+          onEdit={openProject}
+        />
       ) : mode === "board" ? (
         dndReady ? (
           <DndContext

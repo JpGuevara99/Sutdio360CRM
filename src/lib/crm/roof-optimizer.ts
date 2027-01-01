@@ -38,6 +38,7 @@ export const DEFAULT_ROOF_INPUT: RoofDraftInput = {
   gridStep: 0.5,
   gridDirection: "down",
   gridPoints: [],
+  gridLengths: [],
   gridClosed: false,
 };
 
@@ -223,6 +224,46 @@ type Roof = {
   RH?: number;
 };
 
+/**
+ * Esquinas del dibujo en metros. Cada lado sigue la dirección dibujada, pero
+ * con la medida real ingresada (si la hay); el último lado cierra la forma.
+ */
+export function gridVertices(input: RoofDraftInput): Array<[number, number]> {
+  const st = input.gridStep;
+  const p = input.gridPoints;
+  if (!p.length) return [];
+  const lengths = input.gridLengths ?? [];
+  const V: Array<[number, number]> = [[p[0][0] * st, p[0][1] * st]];
+  for (let i = 0; i < p.length - 1; i++) {
+    const dx = p[i + 1][0] - p[i][0];
+    const dy = p[i + 1][1] - p[i][1];
+    const d = Math.hypot(dx, dy);
+    const real = lengths[i];
+    const l = real && real > 0 ? real : d * st;
+    const a = V[i];
+    V.push(d > 0 ? [a[0] + (dx / d) * l, a[1] + (dy / d) * l] : [a[0], a[1]]);
+  }
+  return V;
+}
+
+/**
+ * Lado que cierra la forma: su medida y cuánto se desvía (grados) de la
+ * dirección dibujada. Una desviación grande indica medidas que no calzan.
+ */
+export function gridClosingSide(input: RoofDraftInput): { length: number; deviation: number } | null {
+  const p = input.gridPoints;
+  const n = p.length;
+  if (!input.gridClosed || n < 3) return null;
+  const V = gridVertices(input);
+  const a = V[n - 1];
+  const b = V[0];
+  const o = Math.atan2(p[0][1] - p[n - 1][1], p[0][0] - p[n - 1][0]);
+  const q = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  let df = (Math.abs(o - q) * 180) / Math.PI;
+  df = Math.min(df, 360 - df);
+  return { length: Math.hypot(a[0] - b[0], a[1] - b[1]), deviation: df };
+}
+
 function rectRoof(input: RoofDraftInput): Roof | null {
   const L = input.width;
   const D = input.run;
@@ -242,7 +283,6 @@ function rectRoof(input: RoofDraftInput): Roof | null {
 
 function gridRoof(input: RoofDraftInput): Roof | null {
   if (!input.gridClosed || input.gridPoints.length < 3) return null;
-  const st = input.gridStep;
   const p = input.slopePercent / 100;
   const V = input.overhang || 0;
   const k = Math.sqrt(1 + p * p);
@@ -259,7 +299,7 @@ function gridRoof(input: RoofDraftInput): Roof | null {
     right: (x, y) => [y, x],
     left: (x, y) => [-y, x],
   };
-  const raw = input.gridPoints.map((q) => [q[0] * st, q[1] * st] as [number, number]);
+  const raw = gridVertices(input);
   const tp = raw.map((q) => T[d](q[0], q[1]));
   const mx = Math.min(...tp.map((q) => q[0]));
   const my = Math.min(...tp.map((q) => q[1]));

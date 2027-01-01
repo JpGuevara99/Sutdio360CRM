@@ -289,6 +289,11 @@ export type RoofDraftInput = {
   gridDirection: "down" | "up" | "right" | "left";
   /** Esquinas del dibujo, en cuadros */
   gridPoints: Array<[number, number]>;
+  /**
+   * Medida real (m) de cada lado del dibujo, del punto i al i+1. null = usar
+   * la medida de la cuadrícula. El último lado (el que cierra) se calcula.
+   */
+  gridLengths?: Array<number | null>;
   gridClosed: boolean;
 };
 

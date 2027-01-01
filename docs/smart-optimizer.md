@@ -9,7 +9,7 @@ En la visita se mide el techo y, en el momento, se sabe cuántas planchas, perfi
 ## Paso a paso
 
 1. Menú **Smart Optimizer** › **+ Nuevo borrador**. También desde la ficha de un proyecto (o el panel lateral de Proyectos) › **Nueva medición**, que deja el proyecto ya elegido.
-2. Ingresa las medidas (ancho, caída, pendiente, voladizo, aguas) o dibuja la forma del techo en la cuadrícula.
+2. Ingresa las medidas (ancho, caída, pendiente, voladizo, aguas) o dibuja la forma del techo en la cuadrícula. Al cerrar la forma, escribe la medida real de cada lado (en el dibujo o en la lista): el cálculo usa esas medidas y el último lado se calcula solo. Si con esas medidas el último lado se desvía más de 2°, aparece un aviso para revisarlas.
 3. Elige el calibre y revisa los resultados: costo por proveedor, resumen de compra, esquema de planchas.
 4. **Guardar borrador**. Si aún no hay proyecto, se puede vincular después.
 5. Con el borrador guardado y vinculado: **Crear cotización nueva** o **Agregar materiales** a una cotización existente del proyecto. Si un material ya estaba en esa cotización, se suma la cantidad.

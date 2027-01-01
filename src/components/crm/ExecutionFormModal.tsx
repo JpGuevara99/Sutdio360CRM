@@ -9,9 +9,10 @@ import {
   type OptimizerProjectOption,
 } from "@/components/crm/ProjectPicker";
 import { TrashIcon } from "@/components/crm/LineIcons";
-import type { WorkExecutionStatus } from "@/lib/crm/types";
+import type { WorkExecutionStatus, WorkExecutionType } from "@/lib/crm/types";
 import {
   addDaysToDay,
+  EXECUTION_TYPE_LABELS,
   scheduleOf,
   type ExecutionSchedule,
   type SerializedExecution,
@@ -20,7 +21,18 @@ import {
 const INPUT =
   "w-full min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
 
-/** Crear o editar una ejecución. Se monta al abrir y se desmonta al cerrar. */
+const TITLE_SUGGESTIONS: Record<WorkExecutionType, string[]> = {
+  VISITA: ["Visita técnica", "Medición", "Reunión con el cliente", "Revisión de obra"],
+  ACCION: [
+    "Instalación",
+    "Fabricación",
+    "Despacho de materiales",
+    "Terminaciones",
+    "Entrega de obra",
+  ],
+};
+
+/** Crear o editar una visita o acción. Se monta al abrir y se desmonta al cerrar. */
 export function ExecutionFormModal({
   execution,
   projectId: fixedProjectId,
@@ -45,6 +57,9 @@ export function ExecutionFormModal({
   const [projectId, setProjectId] = useState<string | null>(
     execution?.projectId ?? fixedProjectId ?? null,
   );
+  const [type, setType] = useState<WorkExecutionType>(
+    execution?.type ?? "VISITA",
+  );
   const [title, setTitle] = useState(execution?.title ?? "");
   const [schedule, setSchedule] = useState<ExecutionSchedule>(
     execution
@@ -54,7 +69,7 @@ export function ExecutionFormModal({
           startDate: initialDay,
           startTime: "09:00",
           endDate: initialDay,
-          endTime: "13:00",
+          endTime: "10:00",
         },
   );
   const [status, setStatus] = useState<WorkExecutionStatus>(
@@ -110,13 +125,13 @@ export function ExecutionFormModal({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!projectId) {
-      setError("Elige el proyecto de esta ejecución");
+      setError("Elige el proyecto");
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      const body = { title, schedule, status, responsible, address, notes };
+      const body = { type, title, schedule, status, responsible, address, notes };
       const res = await fetch(
         execution ? `/api/executions/${execution.id}` : "/api/executions",
         {
@@ -130,7 +145,7 @@ export function ExecutionFormModal({
         error?: string;
       };
       if (!res.ok || !json.execution) {
-        setError(json.error ?? "No se pudo guardar la ejecución");
+        setError(json.error ?? "No se pudo guardar");
         setSaving(false);
         return;
       }
@@ -152,7 +167,7 @@ export function ExecutionFormModal({
       });
       if (!res.ok) {
         const json = (await res.json()) as { error?: string };
-        setError(json.error ?? "No se pudo eliminar la ejecución");
+        setError(json.error ?? "No se pudo eliminar");
         setSaving(false);
         return;
       }
@@ -164,6 +179,9 @@ export function ExecutionFormModal({
     }
   }
 
+  const heading = execution
+    ? `Editar ${type === "VISITA" ? "visita" : "acción"}`
+    : "Agendar visita/acción";
   const project = projects?.find((p) => p.id === projectId);
 
   // Portal: dentro del panel lateral (que usa transform) un `fixed` quedaría
@@ -179,16 +197,38 @@ export function ExecutionFormModal({
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={execution ? "Editar ejecución" : "Nueva ejecución"}
+        aria-label={heading}
         onSubmit={(e) => void submit(e)}
         className="modal-sheet relative z-10 max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-xl border border-border bg-surface shadow-xl sm:rounded-xl"
       >
         <div className="p-5 pb-3">
           <h3 className="text-base font-semibold text-foreground">
-            {execution ? "Editar ejecución" : "Nueva ejecución"}
+            {heading}
           </h3>
 
           <div className="mt-4 space-y-3">
+            <div
+              role="radiogroup"
+              aria-label="Tipo"
+              className="flex w-fit rounded-full border border-border p-0.5"
+            >
+              {(["VISITA", "ACCION"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === value}
+                  onClick={() => setType(value)}
+                  className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+                    type === value
+                      ? "bg-primary-soft text-primary-text"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  {EXECUTION_TYPE_LABELS[value]}
+                </button>
+              ))}
+            </div>
             {execution && project ? (
               <p className="text-sm text-muted">
                 <Link
@@ -215,22 +255,24 @@ export function ExecutionFormModal({
             ) : null}
 
             <label className="block text-sm">
-              <span className="mb-1 block text-muted">Qué se ejecuta</span>
+              <span className="mb-1 block text-muted">{type === "VISITA" ? "Motivo de la visita" : "Qué se hace"}</span>
               <input
                 required
                 maxLength={160}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 list="execution-titles"
-                placeholder="Instalación, fabricación, despacho…"
+                placeholder={
+                  type === "VISITA"
+                    ? "Visita técnica, medición, reunión…"
+                    : "Instalación, fabricación, despacho…"
+                }
                 className={INPUT}
               />
               <datalist id="execution-titles">
-                <option value="Instalación" />
-                <option value="Fabricación" />
-                <option value="Despacho de materiales" />
-                <option value="Terminaciones" />
-                <option value="Entrega de obra" />
+                {TITLE_SUGGESTIONS[type].map((value) => (
+                  <option key={value} value={value} />
+                ))}
               </datalist>
             </label>
 
@@ -384,8 +426,8 @@ export function ExecutionFormModal({
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
-                  aria-label="Eliminar ejecución"
-                  title="Eliminar ejecución"
+                  aria-label="Eliminar"
+                  title="Eliminar"
                   className="mr-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-danger-soft"
                 >
                   <TrashIcon size={17} />

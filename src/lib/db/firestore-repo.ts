@@ -3144,6 +3144,8 @@ function mapWorkExecution(id: string, data: DocumentData): WorkExecution {
   return {
     id,
     projectId: data.projectId,
+    // Las primeras se guardaron sin tipo.
+    type: data.type === "VISITA" ? "VISITA" : "ACCION",
     title: String(data.title ?? ""),
     status: (data.status ?? "PENDIENTE") as WorkExecutionStatus,
     allDay: Boolean(data.allDay),

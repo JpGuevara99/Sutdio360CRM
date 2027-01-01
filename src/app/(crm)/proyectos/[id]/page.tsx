@@ -90,7 +90,7 @@ export default async function ProjectDetailPage({
     expenseSummary.payments.length > 0;
 
   const sections: Array<{ id: string; label: string }> = [
-    { id: "ejecuciones", label: "Ejecuciones" },
+    { id: "ejecuciones", label: "Visitas y acciones" },
     { id: "cotizaciones", label: `Cotizaciones (${quotes.length})` },
     { id: "mediciones", label: "Mediciones de techo" },
     ...(showExpenses

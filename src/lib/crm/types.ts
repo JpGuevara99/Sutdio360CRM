@@ -426,10 +426,14 @@ export type WorkExecutionStatus = "PENDIENTE" | "REALIZADA";
  */
 export type WorkExecutionGoogleSync = "SYNCED" | "PENDING" | "REMOVED";
 
-/** Ejecución puntual de un trabajo: qué se hace en un proyecto y cuándo. */
+/** En pantalla: "visita" (ir donde el cliente) o "acción" (cualquier trabajo). */
+export type WorkExecutionType = "VISITA" | "ACCION";
+
+/** Visita o acción agendada desde el CRM: qué se hace en un proyecto y cuándo. */
 export type WorkExecution = {
   id: string;
   projectId: string;
+  type: WorkExecutionType;
   title: string;
   status: WorkExecutionStatus;
   allDay: boolean;

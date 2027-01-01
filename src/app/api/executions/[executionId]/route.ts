@@ -39,7 +39,7 @@ export async function PATCH(request: Request, context: Context) {
   const before = await db.getWorkExecutionById(executionId);
   const project = before ? await db.getProjectById(before.projectId) : null;
   if (!before || !project || project.deletedAt) {
-    return NextResponse.json({ error: "Ejecución no encontrada" }, { status: 404 });
+    return NextResponse.json({ error: "Visita o acción no encontrada" }, { status: 404 });
   }
 
   let execution = await db.updateWorkExecution(executionId, {
@@ -72,7 +72,7 @@ export async function DELETE(request: Request, context: Context) {
 
   const existing = await db.getWorkExecutionById(executionId);
   if (!existing) {
-    return NextResponse.json({ error: "Ejecución no encontrada" }, { status: 404 });
+    return NextResponse.json({ error: "Visita o acción no encontrada" }, { status: 404 });
   }
   try {
     // Primero Google: si fallara después, quedaría un evento huérfano.
@@ -82,7 +82,7 @@ export async function DELETE(request: Request, context: Context) {
     return NextResponse.json(
       {
         error:
-          "No se pudo borrar el evento en Google Calendar, así que la ejecución sigue guardada. Intenta de nuevo.",
+          "No se pudo borrar el evento en Google Calendar, así que sigue guardada en el CRM. Intenta de nuevo.",
       },
       { status: 502 },
     );

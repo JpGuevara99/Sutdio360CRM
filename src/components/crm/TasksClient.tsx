@@ -259,8 +259,10 @@ export function TasksClient({
     ) : null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    // Página `fill`: encabezado y filtros fijos; solo la lista o cada columna
+    // del tablero se desplaza por dentro.
+    <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+      <div className="flex items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Vista de las tareas"
@@ -279,15 +281,16 @@ export function TasksClient({
         <button
           type="button"
           onClick={() => setForm({ task: null })}
-          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+          aria-label="Nueva tarea"
+          className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand text-sm font-medium text-white hover:bg-brand-hover sm:px-4"
         >
           <PlusIcon />
-          Nueva tarea
+          <span className="hidden sm:inline">Nueva tarea</span>
         </button>
       </div>
 
-      <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-        <div role="group" aria-label="Filtrar por estado" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface p-4 pb-3 sm:p-5 sm:pb-3">
+        <div role="group" aria-label="Filtrar por estado" className="-mx-1 flex shrink-0 gap-2 overflow-x-auto px-1 pb-1">
           {FILTERS.map(({ id, label }) => {
             const on = filter === id;
             const count = found.filter((t) => matchesFilter(t, id, today)).length;
@@ -422,7 +425,7 @@ export function TasksClient({
           </div>
         ) : null}
 
-        <div className="mt-4">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col">
           {view === "board" ? (
             <TasksBoard
               tasks={
@@ -447,115 +450,127 @@ export function TasksClient({
             </p>
           ) : (
             <>
-              <table className="hidden w-full table-fixed text-sm md:table">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-muted">
-                    <th className="w-9 py-2 pl-1">
-                      <input
-                        type="checkbox"
-                        aria-label="Seleccionar las de esta página"
-                        checked={pageSelected}
-                        onChange={(e) =>
-                          select(pageTasks.map((t) => t.id), e.target.checked)
-                        }
-                        className="accent-brand"
-                      />
-                    </th>
-                    <th className="py-2 font-medium">Tarea</th>
-                    <th className="w-[22%] px-3 py-2 font-medium">Proyecto o cliente</th>
-                    <th className="hidden w-32 px-3 py-2 font-medium lg:table-cell">Responsable</th>
-                    <th className="w-28 px-3 py-2 font-medium">Vence</th>
-                    <th className="w-32 px-3 py-2 font-medium">Prioridad</th>
-                    <th className="w-32 px-3 py-2 font-medium">Estado</th>
-                    <th className="w-10 py-2">
-                      <span className="sr-only">Editar</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagination.pageItems.map((task) => (
-                    <tr key={task.id} className="hover:bg-hover/60">
-                      <td className="py-3 pl-1">
-                        {task.kind === "task" ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`Seleccionar ${task.title}`}
-                            checked={selected.has(task.id)}
-                            onChange={(e) => select([task.id], e.target.checked)}
-                            className="accent-brand"
-                          />
-                        ) : null}
-                      </td>
-                      <td className="py-3">
-                        <div className="flex items-start gap-3">
-                          {task.kind === "task" ? (
-                            <TaskCheck task={task} disabled={busy} onToggle={() => toggle(task)} />
-                          ) : (
-                            <span aria-hidden className="w-6 shrink-0" />
-                          )}
-                          <span className={`line-clamp-2 min-w-0 break-words pt-0.5 font-medium ${task.status === "COMPLETADA" ? "text-muted" : "text-foreground"}`}>
-                            {task.title}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <TaskLinkLabel task={task} />
-                        {task.link?.clientName ? (
-                          <span className="block truncate text-xs text-muted">{task.link.clientName}</span>
-                        ) : null}
-                      </td>
-                      <td className="hidden truncate px-3 py-3 text-muted-strong lg:table-cell">{task.responsible || "—"}</td>
-                      <td className={`px-3 py-3 tabular-nums ${isTaskOverdue(task, today) ? "font-medium text-danger" : "text-muted-strong"}`}>
-                        {task.dueDate ? formatTaskDay(task.dueDate) : "—"}
-                      </td>
-                      <td className="px-3 py-3">
-                        <PriorityBadge priority={task.priority} />
-                      </td>
-                      <td className="px-3 py-3">
-                        <StatusPill task={task} today={today} />
-                      </td>
-                      <td className="py-3 text-right">{actions(task)}</td>
+              <div
+                // Otra página u otro filtro parten desde arriba.
+                key={`${filter}-${pagination.page}-${pagination.pageSize}`}
+                className="crm-scroll min-h-0 flex-1 overflow-y-auto"
+              >
+                <table className="hidden w-full table-fixed text-sm md:table">
+                  <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--border)]">
+                    <tr className="border-b border-border text-left text-xs text-muted">
+                      <th className="w-9 py-2 pl-1">
+                        <input
+                          type="checkbox"
+                          aria-label="Seleccionar las de esta página"
+                          checked={pageSelected}
+                          onChange={(e) =>
+                            select(pageTasks.map((t) => t.id), e.target.checked)
+                          }
+                          className="accent-brand"
+                        />
+                      </th>
+                      <th className="py-2 font-medium">Tarea</th>
+                      <th className="w-[22%] px-3 py-2 font-medium">Proyecto o cliente</th>
+                      <th className="hidden w-32 px-3 py-2 font-medium lg:table-cell">Responsable</th>
+                      <th className="w-28 px-3 py-2 font-medium">Vence</th>
+                      <th className="w-32 px-3 py-2 font-medium">Prioridad</th>
+                      <th className="w-32 px-3 py-2 font-medium">Estado</th>
+                      <th className="w-10 py-2">
+                        <span className="sr-only">Editar</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagination.pageItems.map((task) => (
+                      <tr key={task.id} className="hover:bg-hover/60">
+                        <td className="py-3 pl-1">
+                          {task.kind === "task" ? (
+                            <input
+                              type="checkbox"
+                              aria-label={`Seleccionar ${task.title}`}
+                              checked={selected.has(task.id)}
+                              onChange={(e) => select([task.id], e.target.checked)}
+                              className="accent-brand"
+                            />
+                          ) : null}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-start gap-3">
+                            {task.kind === "task" ? (
+                              <TaskCheck task={task} disabled={busy} onToggle={() => toggle(task)} />
+                            ) : (
+                              <span aria-hidden className="w-6 shrink-0" />
+                            )}
+                            <span className={`line-clamp-2 min-w-0 break-words pt-0.5 font-medium ${task.status === "COMPLETADA" ? "text-muted" : "text-foreground"}`}>
+                              {task.title}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <TaskLinkLabel task={task} />
+                          {task.link?.clientName ? (
+                            <span className="block truncate text-xs text-muted">{task.link.clientName}</span>
+                          ) : null}
+                        </td>
+                        <td className="hidden truncate px-3 py-3 text-muted-strong lg:table-cell">{task.responsible || "—"}</td>
+                        <td className={`px-3 py-3 tabular-nums ${isTaskOverdue(task, today) ? "font-medium text-danger" : "text-muted-strong"}`}>
+                          {task.dueDate ? formatTaskDay(task.dueDate) : "—"}
+                        </td>
+                        <td className="px-3 py-3">
+                          <PriorityBadge priority={task.priority} />
+                        </td>
+                        <td className="px-3 py-3">
+                          <StatusPill task={task} today={today} />
+                        </td>
+                        <td className="py-3 text-right">{actions(task)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
 
-              <ul className="divide-y divide-border md:hidden">
-                {pagination.pageItems.map((task) => (
-                  <li key={task.id} className="flex items-start gap-3 py-3">
-                    {task.kind === "task" ? (
-                      <TaskCheck task={task} disabled={busy} onToggle={() => toggle(task)} />
-                    ) : (
-                      <span aria-hidden className="w-6 shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className={`break-words text-sm font-medium ${task.status === "COMPLETADA" ? "text-muted" : "text-foreground"}`}>
-                        {task.title}
-                      </p>
-                      <div className="text-xs">
-                        <TaskLinkLabel task={task} />
+                <ul className="divide-y divide-border md:hidden">
+                  {pagination.pageItems.map((task) => (
+                    <li key={task.id} className="flex items-start gap-3 py-3">
+                      {task.kind === "task" ? (
+                        <TaskCheck task={task} disabled={busy} onToggle={() => toggle(task)} />
+                      ) : (
+                        <span aria-hidden className="w-6 shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className={`break-words text-sm font-medium ${task.status === "COMPLETADA" ? "text-muted" : "text-foreground"}`}>
+                          {task.title}
+                        </p>
+                        <div className="text-xs">
+                          <TaskLinkLabel task={task} />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <StatusPill task={task} today={today} />
+                          <PriorityBadge priority={task.priority} />
+                          {task.dueDate ? (
+                            <span className={`tabular-nums ${isTaskOverdue(task, today) ? "font-medium text-danger" : "text-muted"}`}>
+                              {formatTaskDay(task.dueDate)}
+                            </span>
+                          ) : null}
+                          {task.responsible ? <span className="text-muted">{task.responsible}</span> : null}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <StatusPill task={task} today={today} />
-                        <PriorityBadge priority={task.priority} />
-                        {task.dueDate ? (
-                          <span className={`tabular-nums ${isTaskOverdue(task, today) ? "font-medium text-danger" : "text-muted"}`}>
-                            {formatTaskDay(task.dueDate)}
-                          </span>
-                        ) : null}
-                        {task.responsible ? <span className="text-muted">{task.responsible}</span> : null}
-                      </div>
-                    </div>
-                    {actions(task)}
-                  </li>
-                ))}
-              </ul>
-              <ListPagination pagination={pagination} itemLabel="tareas" />
+                      {actions(task)}
+                    </li>
+                  ))}
+                </ul>
+                {/* En celular va al final de la lista, para dejarle más alto. */}
+                <div className="md:hidden">
+                  <ListPagination pagination={pagination} itemLabel="tareas" className="!px-0" />
+                </div>
+              </div>
+              <div className="hidden shrink-0 md:block">
+                <ListPagination pagination={pagination} itemLabel="tareas" className="!px-0" />
+              </div>
             </>
           )}
         </div>
 
-        <p className="mt-3 text-xs text-muted">
+        <p className="mt-2 shrink-0 text-xs text-muted">
           {sync.state === "loading" ? (
             "Sincronizando con Google Tasks…"
           ) : sync.state === "ok" ? (

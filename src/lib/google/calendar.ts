@@ -6,6 +6,9 @@ const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
 ];
 
+/** Marca privada de los eventos que crea el calendario de ejecuciones. */
+export const EXECUTION_EVENT_KEY = "crmExecutionId";
+
 export type ParsedAppointment = {
   calendarEventId: string;
   firstName: string;
@@ -22,7 +25,7 @@ export type ParsedAppointment = {
   summary: string;
 };
 
-function getCalendarClient() {
+export function getCalendarClient() {
   const auth = getGoogleAuth(CALENDAR_SCOPES);
   return google.calendar({ version: "v3", auth });
 }
@@ -191,6 +194,9 @@ export function isLikelyAppointmentBooking(
   event: calendar_v3.Schema$Event,
   parsed: ParsedAppointment,
 ): boolean {
+  // Una ejecución agendada desde el CRM nunca es un lead, diga lo que diga.
+  if (event.extendedProperties?.private?.[EXECUTION_EVENT_KEY]) return false;
+
   const summary = event.summary ?? "";
   const description = stripHtml(event.description ?? "");
 

@@ -25,6 +25,9 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   createSupplierPrice: ["collection:supplierPrices"],
   updateSupplierPrice: ["collection:supplierPrices"],
   deleteSupplierPrice: ["collection:supplierPrices"],
+  createWorkExecution: ["collection:workExecutions"],
+  updateWorkExecution: ["collection:workExecutions"],
+  deleteWorkExecution: ["collection:workExecutions"],
   createRoofDraft: ["collection:roofDrafts"],
   updateRoofDraft: ["collection:roofDrafts"],
   deleteRoofDraft: ["collection:roofDrafts"],
@@ -59,6 +62,7 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
     "collection:quoteLines",
     "collection:projectExpenses",
     "collection:projectPayments",
+    "collection:workExecutions",
     "collection:visits",
   ],
   hardDeleteClient: [

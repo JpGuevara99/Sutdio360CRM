@@ -411,6 +411,40 @@ export type StaffUser = {
   updatedAt: Date;
 };
 
+export type WorkExecutionStatus = "PENDIENTE" | "REALIZADA";
+
+/**
+ * Relación de una ejecución con su evento de Google Calendar:
+ * - SYNCED: el evento existe y está al día.
+ * - PENDING: falta enviarla (Google sin configurar o falló); se reintenta sola.
+ * - REMOVED: alguien borró el evento en Google; la ejecución se conserva.
+ */
+export type WorkExecutionGoogleSync = "SYNCED" | "PENDING" | "REMOVED";
+
+/** Ejecución puntual de un trabajo: qué se hace en un proyecto y cuándo. */
+export type WorkExecution = {
+  id: string;
+  projectId: string;
+  title: string;
+  status: WorkExecutionStatus;
+  allDay: boolean;
+  /** Con `allDay`, mediodía UTC del primer día (mismo día en Chile) */
+  startAt: Date;
+  /** Con `allDay`, mediodía UTC del último día, inclusive */
+  endAt: Date;
+  /** Persona o cuadrilla a cargo */
+  responsible: string;
+  address: string;
+  notes: string;
+  googleEventId: string | null;
+  googleHtmlLink: string | null;
+  /** `event.updated` de Google la última vez que ambos lados coincidían */
+  googleVersion: string | null;
+  googleSync: WorkExecutionGoogleSync;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Acciones sensibles que quedan registradas con autor y fecha. */
 export type AuditAction =
   | "PROJECT_TRASH"
@@ -451,7 +485,10 @@ export type AuditAction =
   | "ROOF_DRAFT_QUOTE"
   | "QUOTE_IMAGE_ADD"
   | "QUOTE_IMAGE_UPDATE"
-  | "QUOTE_IMAGE_DELETE";
+  | "QUOTE_IMAGE_DELETE"
+  | "WORK_EXECUTION_CREATE"
+  | "WORK_EXECUTION_UPDATE"
+  | "WORK_EXECUTION_DELETE";
 
 export type AuditLog = {
   id: string;

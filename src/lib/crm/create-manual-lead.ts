@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { VisitSource } from "@/lib/crm/types";
 import { ensureProjectDriveFolder } from "@/lib/crm/drive-sync";
+import { autoVisitTitle } from "@/lib/crm/project-codes";
 import { queueClientMatchReviews } from "@/lib/crm/client-match";
 import { createIndependentClient } from "@/lib/crm/upsert-client";
 
@@ -33,8 +34,7 @@ export async function createManualLead(input: ManualLeadInput) {
     clientId: client.id,
     status: "RESERVADO",
     title:
-      input.title ??
-      `Visita técnica — ${client.firstName} ${client.lastName}`.trim(),
+      input.title ?? autoVisitTitle(client),
   });
 
   const bookedAt = new Date();

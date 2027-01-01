@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectDrawerQuotes } from "@/components/crm/ProjectDrawerQuotes";
 import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
+import { ProjectNameEditor } from "@/components/crm/ProjectNameEditor";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
@@ -20,10 +21,8 @@ import {
 import { VISIT_SOURCE_LABELS, clientFullName } from "@/lib/crm/labels";
 import {
   formatEntityCode,
-  projectDisplayName,
   shortEntityCode,
 } from "@/lib/crm/project-codes";
-import { EntityCode } from "@/components/crm/EntityCode";
 import type {
   Client,
   FileRef,
@@ -75,6 +74,7 @@ export function ProjectDrawer({
   followUpSettings,
   onClose,
   onStageChanged,
+  onRenamed,
   onFollowUpChanged,
 }: {
   projectId: string | null;
@@ -85,6 +85,7 @@ export function ProjectDrawer({
     projectId: string,
     update: { stageId: string; status: ProjectStatus },
   ) => void;
+  onRenamed: (projectId: string, title: string) => void;
   onFollowUpChanged?: (projectId: string, state: FollowUpState) => void;
 }) {
   const open = Boolean(projectId);
@@ -272,21 +273,30 @@ export function ProjectDrawer({
         aria-hidden={!open}
       >
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">
               Proyecto
             </p>
-            <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-foreground">
-              <span className="truncate">
-                {project
-                  ? projectDisplayName({
-                      title: project.title,
-                      address: project.client.address,
-                    })
-                  : "Cargando…"}
-              </span>
-              {project ? <EntityCode code={project.publicCode} /> : null}
-            </h2>
+            {project ? (
+              <ProjectNameEditor
+                key={project.id}
+                projectId={project.id}
+                title={project.title}
+                address={project.client.address}
+                publicCode={project.publicCode}
+                compact
+                onSaved={(title) => {
+                  setProject((p) =>
+                    p && p.id === project.id ? { ...p, title } : p,
+                  );
+                  onRenamed(project.id, title);
+                }}
+              />
+            ) : (
+              <h2 className="text-lg font-semibold text-foreground">
+                Cargando…
+              </h2>
+            )}
           </div>
           <button
             type="button"

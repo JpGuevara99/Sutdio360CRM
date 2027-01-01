@@ -9,7 +9,7 @@ import {
   type ParsedAppointment,
 } from "@/lib/google/calendar";
 import { ensureProjectDriveFolder } from "@/lib/crm/drive-sync";
-import { formatEntityCode } from "@/lib/crm/project-codes";
+import { autoVisitTitle, formatEntityCode } from "@/lib/crm/project-codes";
 import { queueClientMatchReviews } from "@/lib/crm/client-match";
 import { createIndependentClient } from "@/lib/crm/upsert-client";
 
@@ -28,6 +28,12 @@ async function materializeAppointment(parsed: ParsedAppointment) {
     // vacía la caché de clientes, proyectos y visitas.
     let changed = false;
     const client = existing.client;
+    // El nombre solo sigue a la cita mientras sea el automático: si alguien lo
+    // editó en el CRM, la sincronización no lo pisa.
+    // Se mira antes de actualizar al cliente, con el nombre que tenía.
+    const hasAutoTitle =
+      !existing.title?.trim() ||
+      sameText(existing.title, autoVisitTitle(client));
     if (
       !sameText(client.firstName, parsed.firstName) ||
       !sameText(client.lastName, parsed.lastName) ||
@@ -61,9 +67,8 @@ async function materializeAppointment(parsed: ParsedAppointment) {
       changed = true;
     }
 
-    const title =
-      `Visita técnica — ${parsed.firstName} ${parsed.lastName}`.trim();
-    if (!sameText(existing.title, title)) {
+    const title = autoVisitTitle(parsed);
+    if (hasAutoTitle && !sameText(existing.title, title)) {
       await db.updateProject(existing.id, { title });
       changed = true;
     }
@@ -87,7 +92,7 @@ async function materializeAppointment(parsed: ParsedAppointment) {
     publicCode,
     clientId: client.id,
     status: "RESERVADO",
-    title: `Visita técnica — ${client.firstName} ${client.lastName}`.trim(),
+    title: autoVisitTitle(client),
     calendarEventId: parsed.calendarEventId,
   });
 

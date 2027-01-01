@@ -23,7 +23,7 @@ const updateSchema = z.object({
       "CERRADO",
     ])
     .optional(),
-  title: z.string().optional().nullable(),
+  // El nombre se cambia en /api/projects/[id]/name, que lo deja en el historial.
   stageId: z.string().min(1).nullable().optional(),
   boardOrder: z.number().optional(),
   notes: z.string().max(8000).optional().nullable(),
@@ -76,7 +76,6 @@ export async function PATCH(
   const body = parsed.data;
   if (
     body.status === undefined &&
-    body.title === undefined &&
     body.stageId === undefined &&
     body.boardOrder === undefined &&
     body.notes === undefined

@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ClientOption } from "@/components/crm/ClientPicker";
 import { PencilIcon, PlusIcon, TrashIcon } from "@/components/crm/LineIcons";
 import {
@@ -31,6 +38,7 @@ import {
   TASK_STATUSES,
   type TaskItem,
 } from "@/lib/crm/tasks";
+import { OPEN_TASK_EVENT } from "@/lib/crm/task-events";
 import type { TaskPriority, TaskStatus } from "@/lib/crm/types";
 
 type Filter = "pending" | "todo" | "doing" | "overdue" | "done";
@@ -96,6 +104,28 @@ export function TasksClient({
     return task ? { task } : null;
   });
   const closeForm = useCallback(() => setForm(null), []);
+  // El formulario se monta en document.body, que no existe en el servidor: sin
+  // esto, abrir directo un enlace `?tarea=…` daba error.
+  const inBrowser = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+
+  // La barra general abre aquí mismo la tarea elegida.
+  useEffect(() => {
+    const onOpenTask = (event: Event) => {
+      const task = tasks.find(
+        (t) => t.id === (event as CustomEvent<string>).detail,
+      );
+      if (!task) return;
+      event.preventDefault();
+      setForm({ task });
+    };
+    window.addEventListener(OPEN_TASK_EVENT, onOpenTask);
+    return () => window.removeEventListener(OPEN_TASK_EVENT, onOpenTask);
+  }, [tasks]);
+
   const [sync, setSync] = useState<
     { state: "loading" | "ok" | "off" } | { state: "error"; message: string }
   >({ state: "loading" });
@@ -593,7 +623,7 @@ export function TasksClient({
         </p>
       </section>
 
-      {form ? (
+      {form && inBrowser ? (
         <TaskFormModal
           task={form.task}
           projects={projects}

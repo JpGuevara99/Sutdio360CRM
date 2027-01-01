@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/components/auth/AuthProvider";
 import { EntityCode } from "@/components/crm/EntityCode";
 import {
   NAV_HISTORY_EVENT,
@@ -37,7 +36,6 @@ export function TopBar({
   /** Migas hacia arriba en la jerarquía: Clientes › Constructora Pérez › Techo terraza. */
   crumbs?: TopBarCrumb[];
 }) {
-  const { user, logout, configured } = useAuth();
   const router = useRouter();
   const previous = usePreviousPage();
   const backTarget = previous ?? backHref ?? null;
@@ -49,7 +47,7 @@ export function TopBar({
   }
 
   return (
-    <header className="print:hidden flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 pt-1 md:h-16 md:gap-4 md:px-6 md:pt-2">
+    <header className="print:hidden flex h-14 shrink-0 items-center bg-background px-4 pt-1 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
         {backTarget ? (
           <button
@@ -95,18 +93,6 @@ export function TopBar({
           </h1>
           {code ? <EntityCode code={code} className="ml-2" /> : null}
         </nav>
-      </div>
-      <div className="hidden shrink-0 items-center gap-3 md:flex">
-        <span className="hidden text-sm text-muted sm:inline">
-          {user?.email ?? (configured ? "Sesión activa" : "Modo desarrollo")}
-        </span>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="rounded-lg bg-surface px-3.5 py-2 text-sm font-medium text-primary-text shadow-card hover:bg-primary-soft"
-        >
-          Salir
-        </button>
       </div>
     </header>
   );

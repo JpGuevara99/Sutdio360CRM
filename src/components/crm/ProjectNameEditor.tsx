@@ -35,8 +35,10 @@ export function ProjectNameEditor({
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [driveError, setDriveError] = useState(false);
 
   function open() {
+    setDriveError(false);
     setValue(title?.trim() ?? "");
     setError(null);
     setEditing(true);
@@ -49,10 +51,6 @@ export function ProjectNameEditor({
       setError("Escribe un nombre para el proyecto");
       return;
     }
-    if (next === title?.trim()) {
-      setEditing(false);
-      return;
-    }
     setSaving(true);
     setError(null);
     try {
@@ -62,7 +60,7 @@ export function ProjectNameEditor({
         body: JSON.stringify({ title: next }),
       });
       const json = (await res.json()) as {
-        project?: { title: string };
+        project?: { title: string; driveError: boolean };
         error?: string;
       };
       if (!res.ok || !json.project) {
@@ -70,6 +68,7 @@ export function ProjectNameEditor({
         return;
       }
       setEditing(false);
+      setDriveError(json.project.driveError);
       notifyProjectHistoryChanged(projectId);
       onSaved?.(json.project.title);
       router.refresh();
@@ -82,26 +81,34 @@ export function ProjectNameEditor({
 
   if (!editing) {
     return (
-      <div className="flex min-w-0 items-center gap-2">
-        <h2
-          className={`min-w-0 font-semibold text-foreground ${
-            compact ? "truncate text-lg" : "break-words text-2xl"
-          }`}
-        >
-          {projectDisplayName({ title, address })}
-        </h2>
-        {!readOnly ? (
-          <button
-            type="button"
-            onClick={open}
-            title="Editar nombre del proyecto"
-            aria-label="Editar nombre del proyecto"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary-text"
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2
+            className={`min-w-0 font-semibold text-foreground ${
+              compact ? "truncate text-lg" : "break-words text-2xl"
+            }`}
           >
-            <PencilIcon />
-          </button>
+            {projectDisplayName({ title, address })}
+          </h2>
+          {!readOnly ? (
+            <button
+              type="button"
+              onClick={open}
+              title="Editar nombre del proyecto"
+              aria-label="Editar nombre del proyecto"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary-text"
+            >
+              <PencilIcon />
+            </button>
+          ) : null}
+          <EntityCode code={publicCode} className={compact ? "" : "text-xs"} />
+        </div>
+        {driveError ? (
+          <p role="status" className="mt-1 text-xs text-warning">
+            El nombre se guardó, pero la carpeta de Drive no cambió. Para
+            reintentar, abre el lápiz y guarda de nuevo.
+          </p>
         ) : null}
-        <EntityCode code={publicCode} className={compact ? "" : "text-xs"} />
       </div>
     );
   }

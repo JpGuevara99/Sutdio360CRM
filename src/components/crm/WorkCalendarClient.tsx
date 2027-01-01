@@ -1,12 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { es } from "date-fns/locale";
 import { formatInTimeZone } from "date-fns-tz";
+import { CalendarDayModal } from "@/components/crm/CalendarDayModal";
+import {
+  CalendarChip,
+  CALENDAR_DOT,
+  calendarTone,
+  type CalendarItem,
+} from "@/components/crm/CalendarChip";
 import { ExecutionFormModal } from "@/components/crm/ExecutionFormModal";
 import { ExecutionRow } from "@/components/crm/ExecutionRow";
-import { PencilIcon, PlusIcon } from "@/components/crm/LineIcons";
+import { PlusIcon } from "@/components/crm/LineIcons";
 import {
   ListPagination,
   ListSearchInput,
@@ -24,21 +30,10 @@ import {
 } from "@/lib/crm/work-executions";
 
 type Visit = { id: string; projectId: string; startAt: string; endAt: string };
+/** Seguimiento agendado de un proyecto (también vive en Google Tasks) */
+type FollowUp = { projectId: string; number: number; dueAt: string };
 type Tab = "calendar" | "pending" | "done";
 type View = "month" | "week";
-
-type Item = {
-  key: string;
-  kind: "execution" | "visit" | "google";
-  first: string;
-  last: string;
-  time: string | null;
-  title: string;
-  detail: string;
-  done: boolean;
-  execution?: SerializedExecution;
-  href?: string;
-};
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const MAX_PER_CELL = 3;
@@ -77,37 +72,25 @@ function visibleDays(cursor: string, view: View): string[] {
   return days;
 }
 
-const CHIP: Record<string, string> = {
-  execution: "bg-primary-soft text-primary-text",
-  done: "bg-success-soft text-success",
-  visit: "bg-foreground/10 text-foreground",
-  google: "border border-border bg-surface-muted text-muted-strong",
-};
-const DOT: Record<string, string> = {
-  execution: "bg-brand",
-  done: "bg-success-solid",
-  visit: "bg-foreground",
-  google: "bg-muted",
-};
-const toneOf = (item: Item) => (item.done ? "done" : item.kind);
-
 export function WorkCalendarClient({
   today,
   projects,
   initialExecutions,
   visits,
+  followUps,
 }: {
   today: string;
   projects: OptimizerProjectOption[];
   initialExecutions: SerializedExecution[];
   visits: Visit[];
+  followUps: FollowUp[];
 }) {
   const [executions, setExecutions] = useState(initialExecutions);
   const [external, setExternal] = useState<ExternalCalendarEvent[]>([]);
   const [tab, setTab] = useState<Tab>("calendar");
   const [view, setView] = useState<View>("month");
   const [cursor, setCursor] = useState(today);
-  const [hidden, setHidden] = useState<ReadonlySet<Item["kind"]>>(new Set());
+  const [hidden, setHidden] = useState<ReadonlySet<CalendarItem["kind"]>>(new Set());
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<{
     execution: SerializedExecution | null;
@@ -119,6 +102,8 @@ export function WorkCalendarClient({
     | { state: "off" }
     | { state: "error"; message: string }
   >({ state: "loading" });
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const closeDay = useCallback(() => setOpenDay(null), []);
   const closeForm = useCallback(() => setForm(null), []);
 
   const days = useMemo(() => visibleDays(cursor, view), [cursor, view]);
@@ -188,7 +173,7 @@ export function WorkCalendarClient({
     [executions, projectsById],
   );
 
-  const items = useMemo<Item[]>(() => {
+  const items = useMemo<CalendarItem[]>(() => {
     const nameOf = (projectId: string) => {
       const p = projectsById.get(projectId);
       return p
@@ -198,7 +183,7 @@ export function WorkCalendarClient({
     return [
       ...active.map((e) => ({
         key: e.id,
-        kind: "execution" as const,
+        kind: e.type === "VISITA" ? ("visit" as const) : ("action" as const),
         ...spanDays(e),
         time: spanStartTime(e),
         title: e.title,
@@ -219,6 +204,19 @@ export function WorkCalendarClient({
           href: `/proyectos/${v.projectId}#visitas`,
         };
       }),
+      ...followUps.map((f) => {
+        const span = { allDay: true, startAt: f.dueAt, endAt: f.dueAt };
+        return {
+          key: `task-${f.projectId}`,
+          kind: "task" as const,
+          ...spanDays(span),
+          time: null,
+          title: `Seguimiento ${f.number} · ${projectsById.get(f.projectId)?.clientName ?? "Cliente"}`,
+          detail: nameOf(f.projectId),
+          done: false,
+          href: `/proyectos/${f.projectId}`,
+        };
+      }),
       ...external.map((g) => ({
         key: g.id,
         kind: "google" as const,
@@ -234,10 +232,10 @@ export function WorkCalendarClient({
         (a.time ?? "").localeCompare(b.time ?? "") ||
         a.title.localeCompare(b.title, "es"),
     );
-  }, [active, visits, external, projectsById]);
+  }, [active, visits, followUps, external, projectsById]);
 
   const itemsByDay = useMemo(() => {
-    const map = new Map<string, Item[]>();
+    const map = new Map<string, CalendarItem[]>();
     const shown = items.filter((i) => !hidden.has(i.kind));
     for (const day of days) {
       map.set(
@@ -254,14 +252,15 @@ export function WorkCalendarClient({
   const inMonth = items.filter(
     (i) => i.first <= monthLast && i.last >= monthFirst,
   );
-  const monthExecutions = inMonth.filter((i) => i.kind === "execution");
-  const monthDone = monthExecutions.filter((i) => i.done).length;
+  const monthActions = inMonth.filter((i) => i.kind === "action");
+  const monthTasks = inMonth.filter((i) => i.kind === "task").length;
+  const monthDone = inMonth.filter((i) => i.done).length;
 
   const pending = active.filter((e) => e.status === "PENDIENTE");
   const done = active.filter((e) => e.status === "REALIZADA");
   const overdue = pending.filter((e) => spanDays(e).last < today).length;
 
-  function openItem(item: Item) {
+  function openItem(item: CalendarItem) {
     if (item.execution) setForm({ execution: item.execution, day: item.first });
   }
 
@@ -273,10 +272,6 @@ export function WorkCalendarClient({
     view === "month"
       ? capitalize(fmt(cursor, "MMMM yyyy"))
       : `${fmt(from, from.slice(0, 7) === to.slice(0, 7) ? "d" : "d MMM")} – ${fmt(to, "d MMM yyyy")}`;
-  // Día elegido en el celular (lista bajo el mes): siempre uno visible.
-  const selectedDay = cursor;
-  const selectedItems = itemsByDay.get(selectedDay) ?? [];
-
   const tabCls = (on: boolean) =>
     `whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium transition sm:px-3.5 ${
       on ? "bg-brand text-white" : "text-muted-strong hover:bg-hover"
@@ -289,24 +284,18 @@ export function WorkCalendarClient({
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
         <Stat
-          label={`Ejecuciones de ${fmt(cursor, "MMMM")}`}
-          value={monthExecutions.length}
-        />
-        <Stat label="Realizadas" value={monthDone} tone="text-success" />
-        <Stat
-          label="Pendientes"
-          value={monthExecutions.length - monthDone}
-        />
-        <Stat
-          label="Visitas a clientes"
+          label={`Visitas de ${fmt(cursor, "MMMM")}`}
           value={inMonth.filter((i) => i.kind === "visit").length}
         />
+        <Stat label="Acciones" value={monthActions.length} />
+        <Stat label="Tareas de seguimiento" value={monthTasks} />
+        <Stat label="Realizadas" value={monthDone} tone="text-success" />
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label="Vista de ejecuciones"
+          aria-label="Vista de la agenda"
           className="flex gap-1 rounded-full border border-border bg-surface p-1"
         >
           <button type="button" role="tab" aria-selected={tab === "calendar"} onClick={() => setTab("calendar")} className={tabCls(tab === "calendar")}>
@@ -330,7 +319,7 @@ export function WorkCalendarClient({
           className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
         >
           <PlusIcon />
-          Agendar ejecución
+          Agendar visita/acción
         </button>
       </div>
 
@@ -340,8 +329,9 @@ export function WorkCalendarClient({
             <div className="flex flex-wrap items-center gap-1" aria-label="Qué se muestra">
               {(
                 [
-                  ["execution", "Ejecuciones"],
                   ["visit", "Visitas"],
+                  ["action", "Acciones"],
+                  ["task", "Tareas"],
                   ["google", "Otros de Google"],
                 ] as const
               ).map(([kind, label]) => {
@@ -361,13 +351,13 @@ export function WorkCalendarClient({
                     }
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-muted-strong hover:bg-hover ${on ? "" : "line-through opacity-50"}`}
                   >
-                    <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[kind]}`} />
+                    <span aria-hidden className={`h-2 w-2 rounded-full ${CALENDAR_DOT[kind]}`} />
                     {label}
                   </button>
                 );
               })}
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-muted-strong">
-                <span aria-hidden className={`h-2 w-2 rounded-full ${DOT.done}`} />
+                <span aria-hidden className={`h-2 w-2 rounded-full ${CALENDAR_DOT.done}`} />
                 Realizada
               </span>
             </div>
@@ -419,24 +409,14 @@ export function WorkCalendarClient({
                   return (
                     <div
                       key={day}
-                      className={`relative min-h-14 min-w-0 md:min-h-28 ${day === today ? "bg-primary-soft/60" : "bg-surface"} ${
-                        day === selectedDay ? "max-md:ring-2 max-md:ring-inset max-md:ring-primary" : ""
-                      }`}
+                      className={`relative min-h-14 min-w-0 md:min-h-28 ${day === today ? "bg-primary-soft/60" : "bg-surface"}`}
                     >
-                      {/* Escritorio: tocar el día agenda. Celular: lo elige y lista abajo. */}
-                      <button
-                        type="button"
-                        aria-label={`Agendar el ${fmt(day, "d 'de' MMMM")}`}
-                        title="Agendar ejecución"
-                        onClick={() => setForm({ execution: null, day })}
-                        className="absolute inset-0 hidden hover:bg-hover/70 md:block"
-                      />
                       <button
                         type="button"
                         aria-label={`Ver ${fmt(day, "d 'de' MMMM")}, ${list.length} en agenda`}
-                        aria-pressed={day === selectedDay}
-                        onClick={() => setCursor(day)}
-                        className="absolute inset-0 md:hidden"
+                        aria-haspopup="dialog"
+                        onClick={() => setOpenDay(day)}
+                        className="absolute inset-0 hover:bg-hover/70"
                       />
                       <div className="pointer-events-none relative p-1 md:p-1.5">
                         <span
@@ -452,20 +432,17 @@ export function WorkCalendarClient({
                         </span>
                         <div aria-hidden className="mt-1 flex justify-center gap-0.5 md:hidden">
                           {list.slice(0, 4).map((item) => (
-                            <span key={item.key} className={`h-1.5 w-1.5 rounded-full ${DOT[toneOf(item)]}`} />
+                            <span key={item.key} className={`h-1.5 w-1.5 rounded-full ${CALENDAR_DOT[calendarTone(item)]}`} />
                           ))}
                         </div>
                         <div className="mt-1 hidden space-y-1 md:block">
                           {list.slice(0, MAX_PER_CELL).map((item) => (
-                            <Chip key={item.key} item={item} day={day} onOpen={() => openItem(item)} />
+                            <CalendarChip key={item.key} item={item} day={day} onOpen={() => openItem(item)} />
                           ))}
                           {list.length > MAX_PER_CELL ? (
                             <button
                               type="button"
-                              onClick={() => {
-                                setCursor(day);
-                                setView("week");
-                              }}
+                              onClick={() => setOpenDay(day)}
                               className="pointer-events-auto px-1.5 text-[11px] font-medium text-primary-text hover:underline"
                             >
                               +{list.length - MAX_PER_CELL} más
@@ -485,13 +462,19 @@ export function WorkCalendarClient({
                 return (
                   <div key={day} className={`min-w-0 p-2 md:min-h-80 ${day === today ? "bg-primary-soft/60" : "bg-surface"}`}>
                     <div className="mb-2 flex items-center justify-between gap-1">
-                      <p className={`text-xs font-semibold ${day === today ? "text-primary-text" : "text-muted-strong"}`}>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-label={`Ver ${fmt(day, "d 'de' MMMM")}, ${list.length} en agenda`}
+                        onClick={() => setOpenDay(day)}
+                        className={`text-xs font-semibold hover:underline ${day === today ? "text-primary-text" : "text-muted-strong"}`}
+                      >
                         {capitalize(fmt(day, "EEE d"))}
-                      </p>
+                      </button>
                       <button
                         type="button"
                         aria-label={`Agendar el ${fmt(day, "d 'de' MMMM")}`}
-                        title="Agendar ejecución"
+                        title="Agendar visita/acción"
                         onClick={() => setForm({ execution: null, day })}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary-text"
                       >
@@ -500,7 +483,7 @@ export function WorkCalendarClient({
                     </div>
                     <div className="space-y-1.5">
                       {list.map((item) => (
-                        <Chip key={item.key} item={item} day={day} onOpen={() => openItem(item)} wrap />
+                        <CalendarChip key={item.key} item={item} day={day} onOpen={() => openItem(item)} wrap />
                       ))}
                     </div>
                   </div>
@@ -508,33 +491,6 @@ export function WorkCalendarClient({
               })}
             </div>
           )}
-
-          {view === "month" ? (
-            <div className="mt-4 md:hidden">
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">
-                  {capitalize(fmt(selectedDay, "EEEE d 'de' MMMM"))}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setForm({ execution: null, day: selectedDay })}
-                  className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-primary-text"
-                >
-                  <PlusIcon size={13} />
-                  Agendar
-                </button>
-              </div>
-              {selectedItems.length === 0 ? (
-                <p className="text-sm text-muted">Nada agendado este día.</p>
-              ) : (
-                <div className="space-y-2">
-                  {selectedItems.map((item) => (
-                    <Chip key={item.key} item={item} day={selectedDay} onOpen={() => openItem(item)} wrap />
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : null}
 
           <p className="mt-3 text-xs text-muted">
             {sync.state === "loading" ? (
@@ -547,7 +503,7 @@ export function WorkCalendarClient({
                 </button>
               </>
             ) : sync.state === "off" ? (
-              "Google Calendar no está configurado: las ejecuciones se guardan solo en el CRM."
+              "Google Calendar no está configurado: la agenda se guarda solo en el CRM."
             ) : (
               <span className="text-warning">
                 {sync.message}{" "}
@@ -576,6 +532,18 @@ export function WorkCalendarClient({
         />
       )}
 
+      {openDay ? (
+        <CalendarDayModal
+          title={capitalize(fmt(openDay, "EEEE d 'de' MMMM"))}
+          day={openDay}
+          items={items.filter((i) => i.first <= openDay && i.last >= openDay)}
+          covered={form !== null}
+          onOpenItem={openItem}
+          onAdd={() => setForm({ execution: null, day: openDay })}
+          onClose={closeDay}
+        />
+      ) : null}
+
       {form ? (
         <ExecutionFormModal
           execution={form.execution}
@@ -594,66 +562,6 @@ export function WorkCalendarClient({
         />
       ) : null}
     </div>
-  );
-}
-
-function Chip({
-  item,
-  day,
-  onOpen,
-  wrap = false,
-}: {
-  item: Item;
-  day: string;
-  onOpen: () => void;
-  /** Con espacio: título completo y detalle del proyecto */
-  wrap?: boolean;
-}) {
-  // La hora de inicio solo en el primer día de un trabajo de varios días.
-  const time = item.first === day ? item.time : null;
-  const className = `pointer-events-auto relative block w-full min-w-0 rounded-md px-1.5 text-left text-xs ${
-    wrap ? "py-1.5" : "truncate py-0.5"
-  } ${CHIP[toneOf(item)]}`;
-  const content = (
-    <>
-      <span className={wrap ? "block break-words pr-4 font-medium" : "font-medium"}>
-        {time ? <span className="tabular-nums opacity-80">{time} </span> : null}
-        {item.title}
-      </span>
-      {wrap && item.detail ? (
-        <span className="block break-words opacity-80">{item.detail}</span>
-      ) : null}
-      {wrap && item.execution ? (
-        <span aria-hidden className="absolute right-1.5 top-1.5">
-          <PencilIcon size={12} />
-        </span>
-      ) : null}
-    </>
-  );
-  const tooltip = [time, item.title, item.detail].filter(Boolean).join(" · ");
-
-  if (item.execution) {
-    return (
-      <button type="button" title={`Editar: ${tooltip}`} onClick={onOpen} className={`${className} hover:ring-1 hover:ring-primary`}>
-        {content}
-      </button>
-    );
-  }
-  if (!item.href) {
-    return (
-      <div title={tooltip} className={className}>
-        {content}
-      </div>
-    );
-  }
-  return item.kind === "visit" ? (
-    <Link href={item.href} title={tooltip} className={`${className} hover:ring-1 hover:ring-primary`}>
-      {content}
-    </Link>
-  ) : (
-    <a href={item.href} target="_blank" rel="noreferrer" title={tooltip} className={`${className} hover:ring-1 hover:ring-primary`}>
-      {content}
-    </a>
   );
 }
 
@@ -697,8 +605,8 @@ function ExecutionList({
         <ListSearchInput
           value={query}
           onChange={onQuery}
-          label="Buscar ejecución"
-          placeholder="Buscar trabajo, cliente, responsable…"
+          label="Buscar en la agenda"
+          placeholder="Buscar visita, acción, cliente…"
           className="w-full sm:max-w-sm"
         />
         {note ? <p className="text-xs font-medium text-warning">{note}</p> : null}
@@ -706,10 +614,10 @@ function ExecutionList({
       {filtered.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted">
           {query.trim()
-            ? "Ninguna ejecución coincide con la búsqueda."
+            ? "Nada coincide con la búsqueda."
             : newestFirst
-              ? "Aún no hay ejecuciones realizadas."
-              : "No hay ejecuciones pendientes."}
+              ? "Aún no hay visitas ni acciones realizadas."
+              : "No hay visitas ni acciones pendientes."}
         </p>
       ) : (
         <>
@@ -735,7 +643,7 @@ function ExecutionList({
               );
             })}
           </ul>
-          <ListPagination pagination={pagination} itemLabel="ejecuciones" />
+          <ListPagination pagination={pagination} itemLabel="en la agenda" />
         </>
       )}
     </section>

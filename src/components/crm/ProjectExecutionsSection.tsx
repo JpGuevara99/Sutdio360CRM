@@ -11,7 +11,7 @@ import { dayInChile, type SerializedExecution } from "@/lib/crm/work-executions"
 const COMPACT_LIMIT = 4;
 
 /**
- * Ejecuciones de trabajo del proyecto. Se usa en la ficha y en el panel
+ * Visitas y acciones agendadas del proyecto. Se usa en la ficha y en el panel
  * lateral de Proyectos; son las mismas del Calendario.
  */
 export function ProjectExecutionsSection({
@@ -44,7 +44,7 @@ export function ProjectExecutionsSection({
           executions?: SerializedExecution[];
         };
         if (cancelled) return;
-        if (!res.ok) setError("No se pudieron cargar las ejecuciones");
+        if (!res.ok) setError("No se pudo cargar la agenda del proyecto");
         else setExecutions(json.executions ?? []);
       } catch {
         if (!cancelled) setError("Error de red");
@@ -82,7 +82,7 @@ export function ProjectExecutionsSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-foreground">
-          Ejecuciones{" "}
+          Visitas y acciones{" "}
           {executions ? (
             <span className="text-xs font-normal text-muted">
               ({executions.length})
@@ -102,7 +102,7 @@ export function ProjectExecutionsSection({
             className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
           >
             <PlusIcon size={14} />
-            Agendar
+            Agendar visita/acción
           </button>
         </div>
       </div>
@@ -112,7 +112,7 @@ export function ProjectExecutionsSection({
         error ? null : <p className="mt-2 text-sm text-muted">Cargando…</p>
       ) : sorted.length === 0 ? (
         <p className="mt-2 text-sm text-muted">
-          Aún no hay trabajos agendados para este proyecto.
+          Aún no hay visitas ni acciones agendadas para este proyecto.
         </p>
       ) : (
         <ul className="mt-2 divide-y divide-border">

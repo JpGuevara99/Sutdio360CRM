@@ -4,7 +4,8 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida");
 
 const fields = {
-  title: z.string().trim().min(1, "Escribe qué se va a ejecutar").max(160),
+  type: z.enum(["VISITA", "ACCION"]),
+  title: z.string().trim().min(1, "Escribe qué se va a hacer").max(160),
   schedule: z.object({
     allDay: z.boolean(),
     startDate: day,
@@ -21,6 +22,7 @@ const fields = {
 export const executionCreateSchema = z.object({
   projectId: z.string().min(1, "Elige un proyecto"),
   ...fields,
+  type: fields.type.default("ACCION"),
   status: fields.status.default("PENDIENTE"),
   responsible: fields.responsible.default(""),
   address: fields.address.default(""),

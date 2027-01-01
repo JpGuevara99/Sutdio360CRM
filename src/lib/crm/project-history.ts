@@ -27,9 +27,9 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   QUOTE_IMAGE_ADD: "Imagen agregada a cotización",
   QUOTE_IMAGE_UPDATE: "Imagen de cotización editada",
   QUOTE_IMAGE_DELETE: "Imagen quitada de cotización",
-  WORK_EXECUTION_CREATE: "Ejecución agendada",
-  WORK_EXECUTION_UPDATE: "Ejecución editada",
-  WORK_EXECUTION_DELETE: "Ejecución eliminada",
+  WORK_EXECUTION_CREATE: "Visita/acción agendada",
+  WORK_EXECUTION_UPDATE: "Visita/acción editada",
+  WORK_EXECUTION_DELETE: "Visita/acción eliminada",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

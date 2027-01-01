@@ -8,6 +8,7 @@ import { notifyProjectHistoryChanged } from "@/components/crm/ProjectHistoryPane
 import {
   dayInChile,
   describeWhen,
+  EXECUTION_TYPE_LABELS,
   spanDays,
   type SerializedExecution,
 } from "@/lib/crm/work-executions";
@@ -92,7 +93,7 @@ export function ExecutionRow({
           </p>
         ) : null}
         <p className="text-xs text-muted">
-          {describeWhen(execution)}
+          {EXECUTION_TYPE_LABELS[execution.type]} · {describeWhen(execution)}
           {execution.responsible ? ` · ${execution.responsible}` : ""}
         </p>
         {execution.notes ? (
@@ -111,7 +112,7 @@ export function ExecutionRow({
         type="button"
         onClick={onEdit}
         aria-label={`Editar ${execution.title}`}
-        title="Editar ejecución"
+        title={`Editar ${EXECUTION_TYPE_LABELS[execution.type].toLowerCase()}`}
         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary-text"
       >
         <PencilIcon />

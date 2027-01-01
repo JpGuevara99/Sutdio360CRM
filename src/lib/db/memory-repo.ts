@@ -280,6 +280,7 @@ async function load(): Promise<StoreShape> {
     }));
     parsed.workExecutions = (parsed.workExecutions ?? []).map((e) => ({
       ...e,
+      type: e.type ?? "ACCION",
       startAt: new Date(e.startAt),
       endAt: new Date(e.endAt),
       createdAt: new Date(e.createdAt),

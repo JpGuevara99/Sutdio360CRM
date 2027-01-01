@@ -4,9 +4,10 @@ import type {
   WorkExecution,
   WorkExecutionGoogleSync,
   WorkExecutionStatus,
+  WorkExecutionType,
 } from "@/lib/crm/types";
 
-/** Ejecuciones de trabajo: módulo sin servidor, lo usan la API y las vistas. */
+/** Visitas y acciones agendadas: módulo sin servidor, lo usan la API y las vistas. */
 export const EXECUTION_TZ = "America/Santiago";
 
 /** Una ejecución es puntual: más que esto es un error de tipeo en la fecha. */
@@ -28,6 +29,7 @@ export type ExecutionSchedule = {
 export type SerializedExecution = {
   id: string;
   projectId: string;
+  type: WorkExecutionType;
   title: string;
   status: WorkExecutionStatus;
   allDay: boolean;
@@ -55,6 +57,7 @@ export function serializeExecution(e: WorkExecution): SerializedExecution {
   return {
     id: e.id,
     projectId: e.projectId,
+    type: e.type,
     title: e.title,
     status: e.status,
     allDay: e.allDay,
@@ -121,7 +124,7 @@ export function parseSchedule(
     return { error: "El término debe ser después del inicio" };
   }
   if (endAt.getTime() - startAt.getTime() > MAX_EXECUTION_DAYS * DAY_MS) {
-    return { error: `Una ejecución puede durar hasta ${MAX_EXECUTION_DAYS} días` };
+    return { error: `Una visita o acción puede durar hasta ${MAX_EXECUTION_DAYS} días` };
   }
   return { allDay: s.allDay, startAt, endAt };
 }
@@ -161,8 +164,13 @@ export const EXECUTION_STATUS_LABELS: Record<WorkExecutionStatus, string> = {
   REALIZADA: "Realizada",
 };
 
+export const EXECUTION_TYPE_LABELS: Record<WorkExecutionType, string> = {
+  VISITA: "Visita",
+  ACCION: "Acción",
+};
+
 export function describeExecution(e: WorkExecution): string {
-  return [e.title, describeWhen(e), e.responsible].filter(Boolean).join(" · ");
+  return [EXECUTION_TYPE_LABELS[e.type], e.title, describeWhen(e), e.responsible].filter(Boolean).join(" · ");
 }
 
 /** Qué cambió, para el historial del proyecto; null si nada visible cambió. */
@@ -174,6 +182,11 @@ export function describeExecutionChanges(
   const text = (label: string, a: string, b: string) => {
     if (a !== b) changes.push(`${label} "${a || "—"}" → "${b || "—"}"`);
   };
+  if (before.type !== after.type) {
+    changes.push(
+      `tipo ${EXECUTION_TYPE_LABELS[before.type]} → ${EXECUTION_TYPE_LABELS[after.type]}`,
+    );
+  }
   text("nombre", before.title, after.title);
   if (describeWhen(before) !== describeWhen(after)) {
     changes.push(`fecha ${describeWhen(before)} → ${describeWhen(after)}`);

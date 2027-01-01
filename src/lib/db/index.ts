@@ -36,6 +36,7 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   updateRoofDraft: ["collection:roofDrafts"],
   deleteRoofDraft: ["collection:roofDrafts"],
   updateRoofOptimizerSettings: [],
+  setDashboardHidden: [],
   // Las imágenes de la cotización se leen por cotización, sin caché.
   createQuoteImage: [],
   updateQuoteImage: [],

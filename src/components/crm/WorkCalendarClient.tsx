@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { es } from "date-fns/locale";
-import { formatInTimeZone } from "date-fns-tz";
 import { CalendarDayModal } from "@/components/crm/CalendarDayModal";
 import {
   CalendarChip,
@@ -10,6 +8,7 @@ import {
   calendarTone,
   type CalendarItem,
 } from "@/components/crm/CalendarChip";
+import { CalendarStepButton } from "@/components/crm/CalendarStepButton";
 import type { ClientOption } from "@/components/crm/ClientPicker";
 import { ExecutionFormModal } from "@/components/crm/ExecutionFormModal";
 import { ExecutionRow } from "@/components/crm/ExecutionRow";
@@ -21,11 +20,18 @@ import {
 } from "@/components/crm/ListPagination";
 import type { OptimizerProjectOption } from "@/components/crm/ProjectPicker";
 import { TaskFormModal } from "@/components/crm/TaskFormModal";
+import {
+  addMonths,
+  capitalize,
+  formatDay as fmt,
+  visibleDays,
+  WEEKDAYS,
+  type CalendarView as View,
+} from "@/lib/crm/calendar-days";
 import { projectDisplayName, shortEntityCode } from "@/lib/crm/project-codes";
 import type { TaskItem } from "@/lib/crm/tasks";
 import {
   addDaysToDay,
-  dayToNoonUtc,
   spanDays,
   spanStartTime,
   type ExternalCalendarEvent,
@@ -34,44 +40,7 @@ import {
 
 type Visit = { id: string; projectId: string; startAt: string; endAt: string };
 type Tab = "calendar" | "pending" | "done";
-type View = "month" | "week";
-
-const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const MAX_PER_CELL = 3;
-
-/* Los días son texto yyyy-MM-dd y se formatean en UTC: no dependen de la zona
-   horaria del computador. */
-function fmt(day: string, pattern: string): string {
-  return formatInTimeZone(dayToNoonUtc(day), "UTC", pattern, { locale: es });
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function weekStart(day: string): string {
-  return addDaysToDay(day, -((dayToNoonUtc(day).getUTCDay() + 6) % 7));
-}
-
-function addMonths(day: string, delta: number): string {
-  const [year, month] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 10);
-}
-
-/** Días visibles: semanas completas (lunes a domingo). */
-function visibleDays(cursor: string, view: View): string[] {
-  if (view === "week") {
-    const start = weekStart(cursor);
-    return Array.from({ length: 7 }, (_, i) => addDaysToDay(start, i));
-  }
-  const start = weekStart(`${cursor.slice(0, 7)}-01`);
-  const nextMonth = addMonths(cursor, 1);
-  const days: string[] = [];
-  for (let day = start; day < nextMonth || days.length % 7 !== 0; day = addDaysToDay(day, 1)) {
-    days.push(day);
-  }
-  return days;
-}
 
 export function WorkCalendarClient({
   today,
@@ -428,11 +397,11 @@ export function WorkCalendarClient({
                 ))}
               </div>
               <div className="flex items-center rounded-full border border-border p-0.5">
-                <StepButton label={view === "month" ? "Mes anterior" : "Semana anterior"} onClick={() => move(-1)} path="M15 18l-6-6 6-6" />
+                <CalendarStepButton label={view === "month" ? "Mes anterior" : "Semana anterior"} onClick={() => move(-1)} path="M15 18l-6-6 6-6" />
                 <span aria-live="polite" className="min-w-[8.5rem] text-center text-sm font-semibold text-foreground">
                   {rangeLabel}
                 </span>
-                <StepButton label={view === "month" ? "Mes siguiente" : "Semana siguiente"} onClick={() => move(1)} path="M9 18l6-6-6-6" />
+                <CalendarStepButton label={view === "month" ? "Mes siguiente" : "Semana siguiente"} onClick={() => move(1)} path="M9 18l6-6-6-6" />
               </div>
               <button
                 type="button"
@@ -733,29 +702,5 @@ function Stat({
       <p className="truncate text-xs text-muted">{label}</p>
       <p className={`mt-1 text-xl font-semibold tabular-nums ${tone}`}>{value}</p>
     </article>
-  );
-}
-
-function StepButton({
-  label,
-  onClick,
-  path,
-}: {
-  label: string;
-  onClick: () => void;
-  path: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-strong hover:bg-primary-soft hover:text-primary-text"
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d={path} />
-      </svg>
-    </button>
   );
 }

@@ -2,49 +2,58 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PencilIcon } from "@/components/crm/LineIcons";
 import { shortEntityCode } from "@/lib/crm/project-codes";
 import type { Client } from "@/lib/crm/types";
 
-export function ClientEditForm({ client }: { client: Client }) {
-  const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
+function formOf(client: Client) {
+  return {
     firstName: client.firstName,
     lastName: client.lastName,
     email: client.email ?? "",
     phone: client.phone ?? "",
     address: client.address ?? "",
-  });
+  };
+}
+
+/** Datos del cliente con edición. Se usa en las fichas y en el panel lateral. */
+export function ClientEditForm({
+  client,
+  onSaved,
+}: {
+  client: Client;
+  onSaved?: (client: Client) => void;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState(() => formOf(client));
 
   async function onSave(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError(null);
 
-    const res = await fetch(`/api/clients/${client.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
-        phone: form.phone,
-        address: form.address,
-      }),
-    });
-
-    const data = (await res.json()) as { error?: string };
-    setSaving(false);
-
-    if (!res.ok) {
-      setError(data.error ?? "No se pudo guardar");
-      return;
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json()) as { client?: Client; error?: string };
+      if (!res.ok || !data.client) {
+        setError(data.error ?? "No se pudo guardar");
+        return;
+      }
+      setEditing(false);
+      onSaved?.(data.client);
+      router.refresh();
+    } catch {
+      setError("Error de red");
+    } finally {
+      setSaving(false);
     }
-
-    setEditing(false);
-    router.refresh();
   }
 
   if (!editing) {
@@ -62,9 +71,15 @@ export function ClientEditForm({ client }: { client: Client }) {
         </dl>
         <button
           type="button"
-          onClick={() => setEditing(true)}
-          className="rounded-full border border-border px-3 py-1.5 text-sm text-primary hover:bg-primary-soft"
+          onClick={() => {
+            // Los datos pueden haber cambiado desde que se abrió la página.
+            setForm(formOf(client));
+            setError(null);
+            setEditing(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-primary hover:bg-primary-soft"
         >
+          <PencilIcon size={14} />
           Editar cliente
         </button>
       </div>
@@ -72,7 +87,16 @@ export function ClientEditForm({ client }: { client: Client }) {
   }
 
   return (
-    <form onSubmit={onSave} className="space-y-3">
+    <form
+      onSubmit={onSave}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        // Solo cancela la edición: no cierra el panel lateral.
+        e.stopPropagation();
+        if (!saving) setEditing(false);
+      }}
+      className="space-y-3"
+    >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label="Nombre"
@@ -117,13 +141,7 @@ export function ClientEditForm({ client }: { client: Client }) {
           onClick={() => {
             setEditing(false);
             setError(null);
-            setForm({
-              firstName: client.firstName,
-              lastName: client.lastName,
-              email: client.email ?? "",
-              phone: client.phone ?? "",
-              address: client.address ?? "",
-            });
+            setForm(formOf(client));
           }}
           className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-strong hover:bg-surface-muted"
         >

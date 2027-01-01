@@ -11,6 +11,7 @@ export type NavIconName =
   | "dashboard"
   | "projects"
   | "calendar"
+  | "tasks"
   | "clients"
   | "materials"
   | "quotes"
@@ -22,6 +23,7 @@ export const NAV: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
   { href: "/proyectos", label: "Proyectos", icon: "projects" },
   { href: "/calendario", label: "Calendario", icon: "calendar" },
+  { href: "/tareas", label: "Tareas", icon: "tasks" },
   { href: "/clientes", label: "Clientes", icon: "clients" },
   { href: "/materiales", label: "Lista de Materiales", icon: "materials" },
   { href: "/cotizador", label: "Cotizador", icon: "quotes" },
@@ -389,6 +391,12 @@ const NAV_ICON_PATHS: Record<NavIconName, React.ReactNode> = {
     <>
       <rect x="3" y="5" width="18" height="16" rx="2.5" />
       <path d="M3 10h18M8 3v4M16 3v4" />
+    </>
+  ),
+  tasks: (
+    <>
+      <path d="M20 12v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3H15" />
+      <path d="M8.5 11l3.5 3.5L21 5" />
     </>
   ),
   clients: (

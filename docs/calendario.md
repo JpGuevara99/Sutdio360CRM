@@ -1,6 +1,6 @@
 # Calendario (visitas y acciones)
 
-Para qué sirve: agendar visitas y acciones de un proyecto (instalación, fabricación, despacho) y verlas junto a las citas de los clientes, las tareas de seguimiento y el resto de Google Calendar.
+Para qué sirve: agendar visitas y acciones de un proyecto (instalación, fabricación, despacho) y verlas junto a las citas de los clientes, las tareas con fecha y el resto de Google Calendar.
 
 ## Qué puedes hacer aquí
 
@@ -26,7 +26,7 @@ Se usa la misma agenda de Google desde la que llegan las citas de los clientes.
 
 - Toda visita o acción pertenece a un proyecto, y no se puede cambiar de proyecto: se elimina y se agenda en el otro.
 - Las citas que reservan los clientes se ven aquí, pero se mueven en Google, como siempre.
-- Las tareas son los seguimientos de cada proyecto: aquí se ven y se gestionan en la ficha del proyecto.
+- Las tareas son las mismas de [Tareas](./tareas.md): se editan y se anotan desde la ventana del día. Los seguimientos se gestionan en la ficha del proyecto.
 - Al enviar un proyecto a la papelera, sus visitas y acciones agendadas salen de Google. Si se restaura, vuelven al abrir el Calendario.
 - Cada cambio queda en el historial del proyecto, también los hechos en Google.
 

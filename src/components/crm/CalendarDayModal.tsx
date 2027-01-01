@@ -20,6 +20,7 @@ export function CalendarDayModal({
   covered,
   onOpenItem,
   onAdd,
+  onAddTask,
   onClose,
 }: {
   title: string;
@@ -29,6 +30,7 @@ export function CalendarDayModal({
   covered: boolean;
   onOpenItem: (item: CalendarItem) => void;
   onAdd: () => void;
+  onAddTask: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -96,15 +98,23 @@ export function CalendarDayModal({
           )}
         </div>
 
-        <div className="border-t border-border px-5 py-3">
+        <div className="flex gap-2 border-t border-border px-5 py-3">
           <button
             type="button"
             autoFocus
             onClick={onAdd}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
           >
             <PlusIcon />
             Agendar visita/acción
+          </button>
+          <button
+            type="button"
+            onClick={onAddTask}
+            className="flex items-center justify-center gap-1.5 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-muted-strong hover:bg-hover"
+          >
+            <PlusIcon />
+            Tarea
           </button>
         </div>
       </div>

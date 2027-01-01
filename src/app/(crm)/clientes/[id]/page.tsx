@@ -7,6 +7,7 @@ import { ClientProjectsList } from "@/components/crm/ClientProjectsList";
 import { ClientMergeFromDetail } from "@/components/crm/ClientMergeFromDetail";
 import { DeleteEntityAction } from "@/components/crm/DeleteEntityAction";
 import { NewProjectButton } from "@/components/crm/NewProjectButton";
+import { TasksSection } from "@/components/crm/TasksSection";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { ensureClientDriveFolder } from "@/lib/crm/drive-sync";
 import { clientFullName } from "@/lib/crm/labels";
@@ -115,6 +116,10 @@ export default async function ClientDetailPage({
             />
           )}
         </section>
+
+        {client.deletedAt ? null : (
+          <TasksSection key={client.id} clientId={client.id} />
+        )}
 
         {client.deletedAt ? (
           <section className="rounded-xl border border-danger/40 bg-danger-solid/5 p-4">

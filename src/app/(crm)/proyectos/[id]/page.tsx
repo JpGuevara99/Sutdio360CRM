@@ -13,6 +13,7 @@ import { ProjectClosedAmount } from "@/components/crm/ProjectClosedAmount";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectExecutionsSection } from "@/components/crm/ProjectExecutionsSection";
+import { TasksSection } from "@/components/crm/TasksSection";
 import { ProjectFilesPanel } from "@/components/crm/ProjectFilesPanel";
 import { ProjectQuotesSection } from "@/components/crm/ProjectQuotesSection";
 import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
@@ -91,6 +92,7 @@ export default async function ProjectDetailPage({
 
   const sections: Array<{ id: string; label: string }> = [
     { id: "ejecuciones", label: "Visitas y acciones" },
+    { id: "tareas", label: "Tareas" },
     { id: "cotizaciones", label: `Cotizaciones (${quotes.length})` },
     { id: "mediciones", label: "Mediciones de techo" },
     ...(showExpenses
@@ -288,6 +290,9 @@ export default async function ProjectDetailPage({
                 projectId={project.id}
                 projectAddress={project.client.address}
               />
+            </div>
+            <div id="tareas" className="scroll-mt-4">
+              <TasksSection key={project.id} projectId={project.id} />
             </div>
             <div id="cotizaciones" className="scroll-mt-4">
               <ProjectQuotesSection projectId={project.id} quotes={quotes} />

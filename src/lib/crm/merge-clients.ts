@@ -111,6 +111,14 @@ export async function mergeClients(input: {
     await db.updateProject(project.id, { clientId: preview.keeper.id });
   }
 
+  // Las tareas enlazadas a un cliente que se combina pasan al que queda.
+  const mergedIds = new Set(preview.mergeClients.map((c) => c.id));
+  for (const task of await db.listTasks()) {
+    if (task.clientId && mergedIds.has(task.clientId)) {
+      await db.updateTask(task.id, { clientId: preview.keeper.id });
+    }
+  }
+
   for (const client of preview.mergeClients) {
     if (isGoogleConfigured() && client.driveFolderId) {
       try {

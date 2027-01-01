@@ -454,6 +454,46 @@ export type WorkExecution = {
   updatedAt: Date;
 };
 
+export type TaskStatus =
+  | "POR_REALIZAR"
+  | "EN_CURSO"
+  | "EN_REVISION"
+  | "COMPLETADA";
+
+export type TaskPriority = "BAJA" | "MEDIA" | "ALTA" | "URGENTE";
+
+/**
+ * Relación de una tarea con Google Tasks:
+ * - SYNCED: está en Google y al día.
+ * - PENDING: falta enviarla (Google sin configurar o falló); se reintenta sola.
+ * - REMOVED: ya no está en Google; la tarea se conserva en el CRM.
+ */
+export type TaskGoogleSync = "SYNCED" | "PENDING" | "REMOVED";
+
+/** Tarea del equipo. Vive en el CRM y en Google Tasks a la vez. */
+export type CrmTask = {
+  id: string;
+  title: string;
+  notes: string;
+  /** yyyy-MM-dd; Google Tasks tampoco guarda la hora */
+  dueDate: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  responsible: string;
+  /** Con proyecto, el cliente es el del proyecto y `clientId` va en null */
+  projectId: string | null;
+  clientId: string | null;
+  googleTaskId: string | null;
+  googleTaskListId: string | null;
+  googleHtmlLink: string | null;
+  /** `updated` de Google la última vez que ambos lados coincidían */
+  googleVersion: string | null;
+  googleSync: TaskGoogleSync;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Acciones sensibles que quedan registradas con autor y fecha. */
 export type AuditAction =
   | "PROJECT_TRASH"
@@ -499,7 +539,10 @@ export type AuditAction =
   | "QUOTE_IMAGE_DELETE"
   | "WORK_EXECUTION_CREATE"
   | "WORK_EXECUTION_UPDATE"
-  | "WORK_EXECUTION_DELETE";
+  | "WORK_EXECUTION_DELETE"
+  | "TASK_CREATE"
+  | "TASK_UPDATE"
+  | "TASK_DELETE";
 
 export type AuditLog = {
   id: string;

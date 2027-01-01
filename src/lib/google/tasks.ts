@@ -11,7 +11,7 @@ import { getGoogleAuth, isGoogleConfigured } from "@/lib/google/auth";
 export const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 const TASKS_SCOPES = [GOOGLE_TASKS_SCOPE];
 
-async function getAuthorizedTasksClient() {
+export async function getAuthorizedTasksClient() {
   const auth = getGoogleAuth(TASKS_SCOPES);
   // Fuerza el intercambio de token ahora, para que unauthorized_client
   // aparezca aquí (delegación) y no como un error opaco de Tasks.

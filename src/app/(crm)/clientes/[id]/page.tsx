@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/crm/TopBar";
 import { PageBody } from "@/components/crm/PageBody";
-import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ClientEditForm } from "@/components/crm/ClientEditForm";
+import { ClientProjectsList } from "@/components/crm/ClientProjectsList";
 import { ClientMergeFromDetail } from "@/components/crm/ClientMergeFromDetail";
 import { DeleteEntityAction } from "@/components/crm/DeleteEntityAction";
 import { NewProjectButton } from "@/components/crm/NewProjectButton";
@@ -11,7 +11,7 @@ import { TasksSection } from "@/components/crm/TasksSection";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { ensureClientDriveFolder } from "@/lib/crm/drive-sync";
 import { clientFullName } from "@/lib/crm/labels";
-import { projectDisplayName, shortEntityCode } from "@/lib/crm/project-codes";
+import { shortEntityCode } from "@/lib/crm/project-codes";
 import { EntityCode } from "@/components/crm/EntityCode";
 import { db } from "@/lib/db";
 import { isGoogleConfigured } from "@/lib/google/auth";
@@ -24,8 +24,13 @@ export default async function ClientDetailPage({
   const { id } = await params;
   const session = await requirePageSession();
   const isAdmin = session.role === "ADMIN";
-  let client = await db.getClientWithProjects(id);
-  if (!client) notFound();
+  const [loadedClient, stages, followUpSettings] = await Promise.all([
+    db.getClientWithProjects(id),
+    db.listPipelineStages(),
+    db.getFollowUpSettings(),
+  ]);
+  if (!loadedClient) notFound();
+  let client = loadedClient;
 
   if (isGoogleConfigured() && !client.driveFolderId) {
     try {
@@ -94,30 +99,21 @@ export default async function ClientDetailPage({
           {client.projects.length === 0 ? (
             <p className="px-5 py-8 text-sm text-muted">Sin proyectos aún</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {client.projects.map((project) => (
-                <li key={project.id}>
-                  <Link
-                    href={`/proyectos/${project.id}`}
-                    className="flex items-center justify-between px-5 py-4 hover:bg-surface-muted"
-                  >
-                    <div>
-                      <p className="flex items-center gap-2 font-medium text-foreground">
-                        {projectDisplayName({
-                          title: project.title,
-                          address: client.address,
-                        })}
-                        <EntityCode code={project.publicCode} />
-                      </p>
-                      {project.title?.trim() && client.address ? (
-                        <p className="text-sm text-muted">{client.address}</p>
-                      ) : null}
-                    </div>
-                    <StatusBadge status={project.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ClientProjectsList
+              projects={client.projects.map((project) => ({
+                id: project.id,
+                publicCode: project.publicCode,
+                title: project.title,
+                status: project.status,
+              }))}
+              address={client.address}
+              stages={stages.map(({ id, name, order }) => ({
+                id,
+                name,
+                order,
+              }))}
+              followUpSettings={followUpSettings}
+            />
           )}
         </section>
 

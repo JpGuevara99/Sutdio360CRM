@@ -12,6 +12,7 @@ import { ProjectNameEditor } from "@/components/crm/ProjectNameEditor";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
+import { ProjectExecutionsSection } from "@/components/crm/ProjectExecutionsSection";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import {
   FollowUpControls,
@@ -428,6 +429,13 @@ export function ProjectDrawer({
                   />
                 </section>
               ) : null}
+
+              <ProjectExecutionsSection
+                key={`exe-${project.id}`}
+                projectId={project.id}
+                projectAddress={project.client.address}
+                compact
+              />
 
               <section>
                 <ProjectExpensesPanel

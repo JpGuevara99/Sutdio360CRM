@@ -12,6 +12,7 @@ No es un manual de programación. El código vive en `src/`. Aquí se explica el
 | [Cómo documentar](./como-documentar.md) | Quien mantiene esta carpeta | Listo |
 | Dashboard | Equipo que usa la app | Pendiente |
 | Proyectos (Kanban, cierre, seguimientos) | Equipo | Pendiente |
+| [Calendario (ejecuciones de trabajo)](./calendario.md) | Equipo | Listo |
 | Clientes (alta, ficha, combinar) | Equipo | Pendiente |
 | Cotizador (crear, clonar, PDF, Drive) | Equipo | Pendiente |
 | Materiales | Equipo | Pendiente |

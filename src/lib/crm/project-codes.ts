@@ -27,6 +27,14 @@ export function entityCodeSearchText(code: string): string {
   return `${code} ${formatEntityCode(code)} ${shortEntityCode(code)}`.toLowerCase();
 }
 
+/** Nombre automático de un proyecto que nace de una cita o lead. */
+export function autoVisitTitle(client: {
+  firstName: string;
+  lastName: string;
+}): string {
+  return `Visita técnica — ${client.firstName} ${client.lastName}`.trim();
+}
+
 /**
  * Nombre visible de un proyecto: su nombre, o la dirección si no tiene,
  * o "Proyecto sin nombre". El código va aparte como etiqueta.

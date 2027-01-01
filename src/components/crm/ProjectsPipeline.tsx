@@ -763,6 +763,11 @@ export function ProjectsPipeline({
             ),
           );
         }}
+        onRenamed={(projectId, title) => {
+          setProjects((list) =>
+            list.map((p) => (p.id === projectId ? { ...p, title } : p)),
+          );
+        }}
         onFollowUpChanged={(projectId, state) => {
           setProjects((list) =>
             list.map((p) =>

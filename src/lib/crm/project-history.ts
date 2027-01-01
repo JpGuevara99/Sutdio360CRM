@@ -3,6 +3,7 @@ import type { AuditAction, PipelineStage } from "@/lib/crm/types";
 
 /** Acciones que se muestran en el historial de cambios del proyecto. */
 export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
+  PROJECT_RENAME: "Nombre del proyecto",
   PROJECT_CLOSE: "Cierre",
   PROJECT_CLOSED_AMOUNT_UPDATE: "Monto de cierre",
   PROJECT_STAGE_CHANGE: "Cambio de etapa",

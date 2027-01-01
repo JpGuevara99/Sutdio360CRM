@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { formatEntityCode } from "@/lib/crm/project-codes";
-import type { Client, ProjectWithRelations } from "@/lib/crm/types";
+import type { Client, Project, ProjectWithRelations } from "@/lib/crm/types";
 import {
   createFolder,
   getDriveFolderName,
@@ -98,6 +98,17 @@ export async function ensureProjectDriveFolder(projectId: string) {
     await db.updateProject(projectId, { driveSyncPending: true });
     throw error;
   }
+}
+
+/** Pone a la carpeta del proyecto en Drive el nombre que le toca según su título. */
+export async function syncProjectDriveFolderName(
+  project: Pick<Project, "publicCode" | "title" | "driveFolderId">,
+): Promise<void> {
+  if (!project.driveFolderId || !isGoogleConfigured()) return;
+  await renameDriveFolder({
+    folderId: project.driveFolderId,
+    name: projectChildFolderName(project.publicCode, project.title),
+  });
 }
 
 export async function retryPendingDriveFolders() {

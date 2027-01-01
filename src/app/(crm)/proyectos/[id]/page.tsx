@@ -8,6 +8,7 @@ import { PageBody } from "@/components/crm/PageBody";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
+import { ProjectNameEditor } from "@/components/crm/ProjectNameEditor";
 import { ProjectClosedAmount } from "@/components/crm/ProjectClosedAmount";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
@@ -125,10 +126,14 @@ export default async function ProjectDetailPage({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-3">
-              <h2 className="text-2xl font-semibold text-foreground">
-                {projectName}
-              </h2>
-              <EntityCode code={project.publicCode} className="text-xs" />
+              <ProjectNameEditor
+                key={project.id}
+                projectId={project.id}
+                title={project.title}
+                address={project.client.address}
+                publicCode={project.publicCode}
+                readOnly={Boolean(project.deletedAt)}
+              />
               <StatusBadge status={project.status} />
               <Link
                 href={`/clientes/${project.client.id}`}

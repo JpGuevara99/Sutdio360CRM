@@ -19,6 +19,7 @@ export const roofDraftInputSchema = z.object({
   gridStep: z.number().finite().positive().max(5),
   gridDirection: z.enum(["down", "up", "right", "left"]),
   gridPoints: z.array(point).max(200),
+  gridLengths: z.array(z.number().finite().positive().max(500).nullable()).max(200).optional(),
   gridClosed: z.boolean(),
 });
 

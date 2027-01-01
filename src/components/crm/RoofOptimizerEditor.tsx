@@ -18,6 +18,8 @@ import {
   buildSnapshot,
   calculateRoof,
   fmt,
+  gridClosingSide,
+  gridVertices,
   isOkPlan,
   listRoofSlots,
   resolveSlotMaterials,
@@ -104,6 +106,46 @@ function NumberField({
         className={inputCls}
       />
     </div>
+  );
+}
+
+/** Medida real de un lado del dibujo (m). Vacío = la medida de la cuadrícula. */
+function SideLengthInput({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+}: {
+  value: number;
+  onChange: (n: number | null) => void;
+  className: string;
+  ariaLabel: string;
+}) {
+  const shown = String(+value.toFixed(3));
+  const [text, setText] = useState(shown);
+  const [last, setLast] = useState(shown);
+  if (shown !== last) {
+    setLast(shown);
+    setText(shown);
+  }
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      min={0.01}
+      step={0.01}
+      value={text}
+      aria-label={ariaLabel}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = parseFloat(e.target.value.replace(",", "."));
+        const next = Number.isFinite(n) && n > 0 ? n : null;
+        setLast(next ? String(+next.toFixed(3)) : shown);
+        onChange(next);
+      }}
+      className={className}
+    />
   );
 }
 
@@ -343,6 +385,18 @@ export function RoofOptimizerEditor({
   }
 
   /* --------------------------- Cuadrícula --------------------------- */
+  function setSideLength(i: number, value: number | null) {
+    setInput((prev) => {
+      const lengths = [...(prev.gridLengths ?? [])];
+      while (lengths.length < i) lengths.push(null);
+      lengths[i] = value;
+      return { ...prev, gridLengths: lengths };
+    });
+    setDirty(true);
+    setNotice(null);
+  }
+  const gridV = gridVertices(input);
+  const closing = gridClosingSide(input);
   const gridRef = useRef<SVGSVGElement | null>(null);
   function onGridClick(e: React.MouseEvent<SVGSVGElement>) {
     if (input.gridClosed) return;
@@ -393,12 +447,30 @@ export function RoofOptimizerEditor({
         {input.gridPoints.map((a, i) => {
           const b = input.gridPoints[i + 1] ?? (input.gridClosed ? input.gridPoints[0] : null);
           if (!b) return null;
-          const d = Math.hypot(a[0] - b[0], a[1] - b[1]) * input.gridStep;
+          const va = gridV[i];
+          const vb = gridV[i + 1] ?? gridV[0];
+          const d = Math.hypot(va[0] - vb[0], va[1] - vb[1]);
+          const mx = ((a[0] + b[0]) * c) / 2;
+          const my = ((a[1] + b[1]) * c) / 2;
+          const closingSide = input.gridClosed && i === input.gridPoints.length - 1;
+          if (input.gridClosed && !closingSide) {
+            // Con la forma cerrada, cada medida se toca y se corrige aquí mismo.
+            return (
+              <foreignObject key={`t${i}`} x={mx - 34} y={my - 17} width={68} height={24}>
+                <SideLengthInput
+                  value={d}
+                  onChange={(n) => setSideLength(i, n)}
+                  ariaLabel={`Medida real del lado ${i + 1} (m)`}
+                  className="h-full w-full rounded border border-brand bg-surface px-0.5 text-center text-xs font-semibold text-foreground outline-none"
+                />
+              </foreignObject>
+            );
+          }
           return (
             <text
               key={`t${i}`}
-              x={((a[0] + b[0]) * c) / 2}
-              y={((a[1] + b[1]) * c) / 2 - 4}
+              x={mx}
+              y={my - 4}
               textAnchor="middle"
               fontSize={11}
               fontWeight={600}
@@ -406,7 +478,7 @@ export function RoofOptimizerEditor({
               paintOrder="stroke"
               className="fill-foreground stroke-background"
             >
-              {fmt(d)} m
+              {fmt(d)} m{closingSide ? " (cierra)" : ""}
             </text>
           );
         })}
@@ -793,6 +865,7 @@ export function RoofOptimizerEditor({
                           ...prev,
                           gridStep: Number(e.target.value),
                           gridPoints: [],
+                          gridLengths: [],
                           gridClosed: false,
                         }));
                         setDirty(true);
@@ -825,8 +898,9 @@ export function RoofOptimizerEditor({
                 </div>
                 <p className="my-3 text-xs text-muted">
                   Toca los puntos de la cuadrícula para marcar cada esquina del techo, en orden. Para terminar, toca
-                  el primer punto o usa &quot;Cerrar forma&quot;. Cada lado muestra su medida. Si cambias la medida
-                  del cuadro se borra el dibujo.
+                  el primer punto o usa &quot;Cerrar forma&quot;. Al cerrar la forma, toca la medida de cada lado en
+                  el dibujo (o usa la lista de abajo) y escribe la real: el cálculo usa esas medidas. Si cambias la
+                  medida del cuadro se borra el dibujo.
                 </p>
                 {/* En celular, "Ampliar dibujo" agranda la cuadrícula y se desplaza con el dedo */}
                 <div className="overflow-x-auto">{gridSvg}</div>
@@ -845,11 +919,21 @@ export function RoofOptimizerEditor({
                   <button
                     type="button"
                     className={btnSecondary}
-                    onClick={() =>
-                      input.gridClosed
-                        ? update("gridClosed", false)
-                        : update("gridPoints", input.gridPoints.slice(0, -1))
-                    }
+                    onClick={() => {
+                      if (input.gridClosed) {
+                        update("gridClosed", false);
+                        return;
+                      }
+                      setInput((prev) => {
+                        const pts = prev.gridPoints.slice(0, -1);
+                        return {
+                          ...prev,
+                          gridPoints: pts,
+                          gridLengths: (prev.gridLengths ?? []).slice(0, Math.max(pts.length - 1, 0)),
+                        };
+                      });
+                      setDirty(true);
+                    }}
                   >
                     Deshacer
                   </button>
@@ -857,7 +941,7 @@ export function RoofOptimizerEditor({
                     type="button"
                     className={btnSecondary}
                     onClick={() => {
-                      setInput((prev) => ({ ...prev, gridPoints: [], gridClosed: false }));
+                      setInput((prev) => ({ ...prev, gridPoints: [], gridLengths: [], gridClosed: false }));
                       setDirty(true);
                     }}
                   >
@@ -867,6 +951,41 @@ export function RoofOptimizerEditor({
                     {gridFull ? "Reducir dibujo" : "Ampliar dibujo"}
                   </button>
                 </div>
+                {input.gridClosed && input.gridPoints.length >= 3 ? (
+                  <div className="mt-4">
+                    <p className="text-xs font-medium text-muted-strong">
+                      Medidas reales de cada lado (m){" "}
+                      <span className="font-normal text-muted">corrige lo que no coincida con tu medición</span>
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {input.gridPoints.slice(0, -1).map((a, i) => {
+                        const vb = gridV[i + 1];
+                        const d = Math.hypot(gridV[i][0] - vb[0], gridV[i][1] - vb[1]);
+                        return (
+                          <label key={i} className="flex items-center justify-between gap-3 text-sm text-muted-strong">
+                            Lado {i + 1}
+                            <SideLengthInput
+                              value={d}
+                              onChange={(n) => setSideLength(i, n)}
+                              ariaLabel={`Medida real del lado ${i + 1} (m)`}
+                              className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-right text-sm tabular-nums outline-none focus:border-primary"
+                            />
+                          </label>
+                        );
+                      })}
+                      <div className="flex items-center justify-between gap-3 text-sm text-muted-strong">
+                        Lado {input.gridPoints.length} (cierra la forma)
+                        <b className="tabular-nums text-foreground">{closing ? `${fmt(closing.length)} m` : "—"}</b>
+                      </div>
+                    </div>
+                    {closing && closing.deviation > 2 ? (
+                      <p className="mt-2 text-xs text-warning">
+                        Con estas medidas el último lado cambia de dirección ({fmt(closing.deviation, 0)}°). Revisa
+                        que las medidas de los lados correspondan a tu techo.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -1129,7 +1248,7 @@ export function RoofOptimizerEditor({
                               <tbody>
                                 {okDetail.H.o.map((x, i) => (
                                   <tr
-                                    key={x.l}
+                                    key={`${x.l}-${i}`}
                                     className={`border-t border-border tabular-nums ${i === 0 ? "bg-primary-soft/60 font-medium" : ""}`}
                                   >
                                     <td className="px-3 py-2 text-left">{fmt(x.l)} m</td>
@@ -1170,7 +1289,7 @@ export function RoofOptimizerEditor({
                           <tbody>
                             {okDetail.res.map((r, i) => (
                               <tr
-                                key={r.label}
+                                key={`${r.label}-${i}`}
                                 className={`border-t border-border tabular-nums ${i === 0 ? "bg-primary-soft/60 font-medium" : ""}`}
                               >
                                 <td className="px-3 py-2 text-left">2,10 × {r.label}</td>

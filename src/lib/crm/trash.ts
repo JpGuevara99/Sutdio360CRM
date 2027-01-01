@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { withdrawTasks } from "@/lib/crm/task-sync";
 import { withdrawProjectExecutions } from "@/lib/crm/work-execution-sync";
 import {
   TRASH_RETENTION_DAYS,
@@ -67,6 +68,7 @@ export async function trashProject(projectId: string): Promise<void> {
 
   await db.setProjectTrashed(projectId, { deletedAt: new Date() });
   await withdrawProjectExecutions(projectId);
+  await withdrawTasks({ projectId });
   await driveTrash(project.driveFolderId);
 }
 
@@ -84,8 +86,10 @@ export async function trashClient(clientId: string): Promise<void> {
       deletedWithClient: true,
     });
     await withdrawProjectExecutions(project.id);
+    await withdrawTasks({ projectId: project.id });
   }
   await db.setClientTrashed(clientId, now);
+  await withdrawTasks({ clientId });
 
   // La carpeta del cliente contiene las de sus proyectos: basta con enviarla
   await driveTrash(client.driveFolderId);
@@ -132,6 +136,7 @@ export async function purgeProject(projectId: string): Promise<void> {
   const project = trashed.find((p) => p.id === projectId);
   await driveDeleteForever(project?.driveFolderId ?? null);
   await withdrawProjectExecutions(projectId);
+  await withdrawTasks({ projectId });
   await db.hardDeleteProject(projectId);
 }
 
@@ -144,8 +149,10 @@ export async function purgeClient(clientId: string): Promise<void> {
   });
   for (const project of projects) {
     await withdrawProjectExecutions(project.id);
+    await withdrawTasks({ projectId: project.id });
     await db.hardDeleteProject(project.id);
   }
+  await withdrawTasks({ clientId });
   await driveDeleteForever(client.driveFolderId);
   await db.hardDeleteClient(clientId);
 }

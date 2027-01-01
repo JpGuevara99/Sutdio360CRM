@@ -13,6 +13,7 @@ No es un manual de programación. El código vive en `src/`. Aquí se explica el
 | Dashboard | Equipo que usa la app | Pendiente |
 | Proyectos (Kanban, cierre, seguimientos) | Equipo | Pendiente |
 | [Calendario (visitas y acciones)](./calendario.md) | Equipo | Listo |
+| [Tareas](./tareas.md) | Equipo | Listo |
 | Clientes (alta, ficha, combinar) | Equipo | Pendiente |
 | Cotizador (crear, clonar, PDF, Drive) | Equipo | Pendiente |
 | Materiales | Equipo | Pendiente |

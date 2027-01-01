@@ -30,6 +30,9 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   WORK_EXECUTION_CREATE: "Visita/acción agendada",
   WORK_EXECUTION_UPDATE: "Visita/acción editada",
   WORK_EXECUTION_DELETE: "Visita/acción eliminada",
+  TASK_CREATE: "Tarea creada",
+  TASK_UPDATE: "Tarea editada",
+  TASK_DELETE: "Tarea eliminada",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

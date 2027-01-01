@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PencilIcon } from "@/components/crm/LineIcons";
+import type { TaskItem } from "@/lib/crm/tasks";
 import type { SerializedExecution } from "@/lib/crm/work-executions";
 
 /** Algo que se ve en el calendario, venga del CRM o de Google. */
@@ -16,6 +17,8 @@ export type CalendarItem = {
   done: boolean;
   /** Solo lo agendado desde el CRM: se edita aquí mismo */
   execution?: SerializedExecution;
+  /** Tarea que se edita aquí mismo */
+  task?: TaskItem;
   href?: string;
 };
 
@@ -52,6 +55,7 @@ export function CalendarChip({
 }) {
   // La hora de inicio solo en el primer día de un trabajo de varios días.
   const time = item.first === day ? item.time : null;
+  const editable = Boolean(item.execution ?? item.task);
   const className = `pointer-events-auto relative block w-full min-w-0 rounded-md px-1.5 text-left text-xs ${
     wrap ? "py-1.5" : "truncate py-0.5"
   } ${CHIP[calendarTone(item)]}`;
@@ -64,7 +68,7 @@ export function CalendarChip({
       {wrap && item.detail ? (
         <span className="block break-words opacity-80">{item.detail}</span>
       ) : null}
-      {wrap && item.execution ? (
+      {wrap && editable ? (
         <span aria-hidden className="absolute right-1.5 top-1.5">
           <PencilIcon size={12} />
         </span>
@@ -73,7 +77,7 @@ export function CalendarChip({
   );
   const tooltip = [time, item.title, item.detail].filter(Boolean).join(" · ");
 
-  if (item.execution) {
+  if (editable) {
     return (
       <button type="button" title={`Editar: ${tooltip}`} onClick={onOpen} className={`${className} hover:ring-1 hover:ring-primary`}>
         {content}

@@ -10,6 +10,7 @@ import {
   calendarTone,
   type CalendarItem,
 } from "@/components/crm/CalendarChip";
+import type { ClientOption } from "@/components/crm/ClientPicker";
 import { ExecutionFormModal } from "@/components/crm/ExecutionFormModal";
 import { ExecutionRow } from "@/components/crm/ExecutionRow";
 import { PlusIcon } from "@/components/crm/LineIcons";
@@ -19,7 +20,9 @@ import {
   usePagination,
 } from "@/components/crm/ListPagination";
 import type { OptimizerProjectOption } from "@/components/crm/ProjectPicker";
+import { TaskFormModal } from "@/components/crm/TaskFormModal";
 import { projectDisplayName, shortEntityCode } from "@/lib/crm/project-codes";
+import type { TaskItem } from "@/lib/crm/tasks";
 import {
   addDaysToDay,
   dayToNoonUtc,
@@ -30,8 +33,6 @@ import {
 } from "@/lib/crm/work-executions";
 
 type Visit = { id: string; projectId: string; startAt: string; endAt: string };
-/** Seguimiento agendado de un proyecto (también vive en Google Tasks) */
-type FollowUp = { projectId: string; number: number; dueAt: string };
 type Tab = "calendar" | "pending" | "done";
 type View = "month" | "week";
 
@@ -77,15 +78,22 @@ export function WorkCalendarClient({
   projects,
   initialExecutions,
   visits,
-  followUps,
+  initialTasks,
+  clients,
 }: {
   today: string;
   projects: OptimizerProjectOption[];
   initialExecutions: SerializedExecution[];
   visits: Visit[];
-  followUps: FollowUp[];
+  initialTasks: TaskItem[];
+  clients: ClientOption[];
 }) {
   const [executions, setExecutions] = useState(initialExecutions);
+  const [tasks, setTasks] = useState(initialTasks);
+  const [taskForm, setTaskForm] = useState<{
+    task: TaskItem | null;
+    day: string;
+  } | null>(null);
   const [external, setExternal] = useState<ExternalCalendarEvent[]>([]);
   const [tab, setTab] = useState<Tab>("calendar");
   const [view, setView] = useState<View>("month");
@@ -105,6 +113,7 @@ export function WorkCalendarClient({
   const [openDay, setOpenDay] = useState<string | null>(null);
   const closeDay = useCallback(() => setOpenDay(null), []);
   const closeForm = useCallback(() => setForm(null), []);
+  const closeTaskForm = useCallback(() => setTaskForm(null), []);
 
   const days = useMemo(() => visibleDays(cursor, view), [cursor, view]);
   const from = days[0];
@@ -157,6 +166,33 @@ export function WorkCalendarClient({
     return () => window.clearTimeout(timer);
   }, [runSync]);
 
+  // Las tareas no dependen del mes: basta con traerlas de Google al entrar. Si
+  // falla, se ven las del CRM; el aviso con el motivo está en Tareas.
+  const taskEdits = useRef(0);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/tasks/sync", { method: "POST" });
+        const json = (await res.json()) as { tasks?: TaskItem[] };
+        if (!cancelled && json.tasks && taskEdits.current === 0) {
+          setTasks(json.tasks);
+        }
+      } catch {
+        /* se conservan las del CRM */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function changeTasks(change: (list: TaskItem[]) => TaskItem[]) {
+    taskEdits.current += 1;
+    setTasks(change);
+    closeTaskForm();
+  }
+
   function upsert(saved: SerializedExecution) {
     edits.current += 1;
     setExecutions((list) => [...list.filter((e) => e.id !== saved.id), saved]);
@@ -204,19 +240,33 @@ export function WorkCalendarClient({
           href: `/proyectos/${v.projectId}#visitas`,
         };
       }),
-      ...followUps.map((f) => {
-        const span = { allDay: true, startAt: f.dueAt, endAt: f.dueAt };
-        return {
-          key: `task-${f.projectId}`,
-          kind: "task" as const,
-          ...spanDays(span),
-          time: null,
-          title: `Seguimiento ${f.number} · ${projectsById.get(f.projectId)?.clientName ?? "Cliente"}`,
-          detail: nameOf(f.projectId),
-          done: false,
-          href: `/proyectos/${f.projectId}`,
-        };
-      }),
+      ...tasks.flatMap((t) =>
+        t.dueDate
+          ? [
+              {
+                key: t.id,
+                kind: "task" as const,
+                first: t.dueDate,
+                last: t.dueDate,
+                time: null,
+                title: t.title,
+                detail: [
+                  t.link
+                    ? `${t.link.name} · ${shortEntityCode(t.link.code)}`
+                    : "",
+                  t.responsible,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                done: t.status === "COMPLETADA",
+                // Los seguimientos se manejan en la ficha de su proyecto.
+                ...(t.kind === "task"
+                  ? { task: t }
+                  : { href: `/proyectos/${t.link?.id}` }),
+              },
+            ]
+          : [],
+      ),
       ...external.map((g) => ({
         key: g.id,
         kind: "google" as const,
@@ -232,7 +282,7 @@ export function WorkCalendarClient({
         (a.time ?? "").localeCompare(b.time ?? "") ||
         a.title.localeCompare(b.title, "es"),
     );
-  }, [active, visits, followUps, external, projectsById]);
+  }, [active, visits, tasks, external, projectsById]);
 
   const itemsByDay = useMemo(() => {
     const map = new Map<string, CalendarItem[]>();
@@ -262,6 +312,7 @@ export function WorkCalendarClient({
 
   function openItem(item: CalendarItem) {
     if (item.execution) setForm({ execution: item.execution, day: item.first });
+    if (item.task) setTaskForm({ task: item.task, day: item.first });
   }
 
   function move(delta: number) {
@@ -288,7 +339,7 @@ export function WorkCalendarClient({
           value={inMonth.filter((i) => i.kind === "visit").length}
         />
         <Stat label="Acciones" value={monthActions.length} />
-        <Stat label="Tareas de seguimiento" value={monthTasks} />
+        <Stat label="Tareas" value={monthTasks} />
         <Stat label="Realizadas" value={monthDone} tone="text-success" />
       </section>
 
@@ -537,10 +588,28 @@ export function WorkCalendarClient({
           title={capitalize(fmt(openDay, "EEEE d 'de' MMMM"))}
           day={openDay}
           items={items.filter((i) => i.first <= openDay && i.last >= openDay)}
-          covered={form !== null}
+          covered={form !== null || taskForm !== null}
           onOpenItem={openItem}
           onAdd={() => setForm({ execution: null, day: openDay })}
+          onAddTask={() => setTaskForm({ task: null, day: openDay })}
           onClose={closeDay}
+        />
+      ) : null}
+
+      {taskForm ? (
+        <TaskFormModal
+          task={taskForm.task}
+          initialDay={taskForm.day}
+          projects={projects}
+          clients={clients}
+          onClose={closeTaskForm}
+          onSaved={(saved) =>
+            changeTasks((list) => [
+              ...list.filter((t) => t.id !== saved.id),
+              saved,
+            ])
+          }
+          onDeleted={(id) => changeTasks((list) => list.filter((t) => t.id !== id))}
         />
       ) : null}
 

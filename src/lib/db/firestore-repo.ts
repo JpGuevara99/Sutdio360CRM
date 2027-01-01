@@ -12,6 +12,7 @@ import type {
   Client,
   QuoteCosts,
   ClientWithProjects,
+  CrmTask,
   CompanySettings,
   FileKind,
   FileRef,
@@ -1336,6 +1337,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
     "projectPayments",
     "purchaseOrders",
     "workExecutions",
+    "tasks",
     "visits",
     "fileRefs",
   ]) {
@@ -1353,7 +1355,12 @@ export async function hardDeleteProject(id: string): Promise<void> {
 
 export async function hardDeleteClient(id: string): Promise<void> {
   await deleteMatchReviewsForClient(id);
-  await getAdminDb().collection("clients").doc(id).delete();
+  const db = getAdminDb();
+  const tasks = await db.collection("tasks").where("clientId", "==", id).get();
+  const batch = db.batch();
+  for (const doc of tasks.docs) batch.delete(doc.ref);
+  batch.delete(db.collection("clients").doc(id));
+  await batch.commit();
 }
 
 export async function createProject(input: {
@@ -3200,4 +3207,77 @@ export async function updateWorkExecution(
 
 export async function deleteWorkExecution(id: string): Promise<void> {
   await getAdminDb().collection("workExecutions").doc(id).delete();
+}
+
+export type TaskWrite = Omit<CrmTask, "id" | "createdAt" | "updatedAt">;
+
+function mapTask(id: string, data: DocumentData): CrmTask {
+  return {
+    id,
+    title: String(data.title ?? ""),
+    notes: String(data.notes ?? ""),
+    dueDate: data.dueDate ?? null,
+    status: data.status ?? "POR_REALIZAR",
+    priority: data.priority ?? "MEDIA",
+    responsible: String(data.responsible ?? ""),
+    projectId: data.projectId ?? null,
+    clientId: data.clientId ?? null,
+    googleTaskId: data.googleTaskId ?? null,
+    googleTaskListId: data.googleTaskListId ?? null,
+    googleHtmlLink: data.googleHtmlLink ?? null,
+    googleVersion: data.googleVersion ?? null,
+    googleSync: data.googleSync ?? "PENDING",
+    completedAt: data.completedAt ? toDate(data.completedAt) : null,
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export async function listTasks(): Promise<CrmTask[]> {
+  const docs = await readCollection("tasks");
+  return docs.map((d) => mapTask(d.id, d.data));
+}
+
+export async function getTaskById(id: string): Promise<CrmTask | null> {
+  const snap = await getAdminDb().collection("tasks").doc(id).get();
+  return snap.exists ? mapTask(snap.id, snap.data()!) : null;
+}
+
+export async function createTask(input: TaskWrite): Promise<CrmTask> {
+  const id = createId("tsk");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("tasks").doc(id).set(payload);
+  return mapTask(id, payload);
+}
+
+/** Con id fijo: si otra sincronización ya la trajo, devuelve null. */
+export async function importTask(
+  id: string,
+  input: TaskWrite,
+): Promise<CrmTask | null> {
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  try {
+    await getAdminDb().collection("tasks").doc(id).create(payload);
+  } catch (error) {
+    // 6 = ALREADY_EXISTS
+    if ((error as { code?: number }).code === 6) return null;
+    throw error;
+  }
+  return mapTask(id, payload);
+}
+
+export async function updateTask(
+  id: string,
+  data: Partial<TaskWrite>,
+): Promise<CrmTask> {
+  const ref = getAdminDb().collection("tasks").doc(id);
+  await ref.update(stripUndefined({ ...data, updatedAt: new Date() }));
+  const fresh = await ref.get();
+  return mapTask(fresh.id, fresh.data()!);
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await getAdminDb().collection("tasks").doc(id).delete();
 }

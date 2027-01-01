@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { createId } from "@/lib/db/serialize";
 import type {
+  CrmTask,
   WorkExecution,
   AuditAction,
   AuditLog,
@@ -81,6 +82,7 @@ type StoreShape = {
   supplierPrices: SupplierPrice[];
   roofDrafts: RoofDraft[];
   workExecutions: WorkExecution[];
+  tasks: CrmTask[];
   quoteImages: QuoteImageWithData[];
   roofOptimizerSettings: RoofOptimizerSettings | null;
   quotes: Quote[];
@@ -136,6 +138,7 @@ function emptyStore(): StoreShape {
     supplierPrices: [],
     roofDrafts: [],
     workExecutions: [],
+    tasks: [],
     quoteImages: [],
     roofOptimizerSettings: null,
     quotes: [],
@@ -285,6 +288,12 @@ async function load(): Promise<StoreShape> {
       endAt: new Date(e.endAt),
       createdAt: new Date(e.createdAt),
       updatedAt: new Date(e.updatedAt ?? e.createdAt),
+    }));
+    parsed.tasks = (parsed.tasks ?? []).map((t) => ({
+      ...t,
+      completedAt: t.completedAt ? new Date(t.completedAt) : null,
+      createdAt: new Date(t.createdAt),
+      updatedAt: new Date(t.updatedAt ?? t.createdAt),
     }));
     parsed.roofDrafts = (parsed.roofDrafts ?? []).map((d) => ({
       ...d,
@@ -793,6 +802,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
   store.workExecutions = store.workExecutions.filter(
     (e) => e.projectId !== id,
   );
+  store.tasks = store.tasks.filter((t) => t.projectId !== id);
   store.visits = store.visits.filter((v) => v.projectId !== id);
   store.files = store.files.filter((f) => f.projectId !== id);
   store.projects = store.projects.filter((p) => p.id !== id);
@@ -802,6 +812,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
 export async function hardDeleteClient(id: string): Promise<void> {
   const store = await load();
   store.clients = store.clients.filter((c) => c.id !== id);
+  store.tasks = store.tasks.filter((t) => t.clientId !== id);
   removeMatchReviewsForClient(store, id);
   await save(store);
 }
@@ -2549,5 +2560,53 @@ export async function updateWorkExecution(
 export async function deleteWorkExecution(id: string): Promise<void> {
   const store = await load();
   store.workExecutions = store.workExecutions.filter((e) => e.id !== id);
+  await save(store);
+}
+
+export type TaskWrite = Omit<CrmTask, "id" | "createdAt" | "updatedAt">;
+
+export async function listTasks(): Promise<CrmTask[]> {
+  return (await load()).tasks.map((t) => ({ ...t }));
+}
+
+export async function getTaskById(id: string): Promise<CrmTask | null> {
+  const found = (await load()).tasks.find((t) => t.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createTask(input: TaskWrite): Promise<CrmTask> {
+  return (await importTask(createId("tsk"), input))!;
+}
+
+/** Con id fijo: si otra sincronización ya la trajo, devuelve null. */
+export async function importTask(
+  id: string,
+  input: TaskWrite,
+): Promise<CrmTask | null> {
+  const store = await load();
+  if (store.tasks.some((t) => t.id === id)) return null;
+  const now = new Date();
+  const task: CrmTask = { id, ...input, createdAt: now, updatedAt: now };
+  store.tasks.push(task);
+  await save(store);
+  return { ...task };
+}
+
+export async function updateTask(
+  id: string,
+  data: Partial<TaskWrite>,
+): Promise<CrmTask> {
+  const store = await load();
+  const index = store.tasks.findIndex((t) => t.id === id);
+  if (index < 0) throw new Error("Task not found");
+  const next = { ...store.tasks[index], ...data, updatedAt: new Date() };
+  store.tasks[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  const store = await load();
+  store.tasks = store.tasks.filter((t) => t.id !== id);
   await save(store);
 }

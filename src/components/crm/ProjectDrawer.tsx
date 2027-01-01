@@ -10,7 +10,11 @@ import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSect
 import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ProjectNameEditor } from "@/components/crm/ProjectNameEditor";
 import { ClosedAmountEditor } from "@/components/crm/ClosedAmountEditor";
-import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
+import { ClientEditForm } from "@/components/crm/ClientEditForm";
+import {
+  ProjectHistoryPanel,
+  notifyProjectHistoryChanged,
+} from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
 import { ProjectExecutionsSection } from "@/components/crm/ProjectExecutionsSection";
 import { ProjectStatusForm } from "@/components/crm/ProjectStatusForm";
@@ -447,15 +451,16 @@ export function ProjectDrawer({
 
               <section className="space-y-2 text-sm">
                 <h3 className="font-medium text-foreground">Cliente</h3>
-                <dl className="space-y-1.5 text-muted-strong">
-                  <Row label="Nombre" value={clientFullName(project.client)} />
-                  <Row label="Teléfono" value={project.client.phone ?? "—"} />
-                  <Row label="Email" value={project.client.email ?? "—"} />
-                  <Row
-                    label="Dirección"
-                    value={project.client.address ?? "—"}
-                  />
-                </dl>
+                <ClientEditForm
+                  key={project.id}
+                  client={project.client}
+                  onSaved={(client) => {
+                    setProject((p) =>
+                      p && p.client.id === client.id ? { ...p, client } : p,
+                    );
+                    notifyProjectHistoryChanged(project.id);
+                  }}
+                />
               </section>
 
               <section className="space-y-2 text-sm">

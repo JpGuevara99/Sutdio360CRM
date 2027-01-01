@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import { requireApiSession } from "@/lib/auth/api-session";
 import { recordAudit } from "@/lib/crm/audit";
+import { recordClientChanges } from "@/lib/crm/project-history";
 import { trashClient } from "@/lib/crm/trash";
 import { db } from "@/lib/db";
 
@@ -50,6 +51,11 @@ export async function PATCH(
     );
   }
 
+  const before = await db.getClientWithProjects(id);
+  if (!before) {
+    return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
+  }
+
   const data = parsed.data;
   const client = await db.updateClient(id, {
     firstName: data.firstName,
@@ -72,6 +78,13 @@ export async function PATCH(
         : data.address === "" || data.address === null
           ? null
           : data.address,
+  });
+
+  await recordClientChanges({
+    actorEmail: session.email,
+    before,
+    after: client,
+    projects: before.projects,
   });
 
   return NextResponse.json({ client });

@@ -1,9 +1,10 @@
 import { recordAudit } from "@/lib/crm/audit";
-import type { AuditAction, PipelineStage } from "@/lib/crm/types";
+import type { AuditAction, Client, PipelineStage } from "@/lib/crm/types";
 
 /** Acciones que se muestran en el historial de cambios del proyecto. */
 export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   PROJECT_RENAME: "Nombre del proyecto",
+  CLIENT_UPDATE: "Datos del cliente",
   PROJECT_CLOSE: "Cierre",
   PROJECT_CLOSED_AMOUNT_UPDATE: "Monto de cierre",
   PROJECT_STAGE_CHANGE: "Cambio de etapa",
@@ -64,5 +65,47 @@ export async function recordStageChanges(input: {
           detail: `${change.publicCode}: ${stageName(input.stages, change.from)} → ${stageName(input.stages, change.to)}`,
         }),
       ),
+  );
+}
+
+type ClientData = Pick<
+  Client,
+  "firstName" | "lastName" | "email" | "phone" | "address"
+>;
+
+/**
+ * Deja los cambios de datos del cliente en el historial de cada uno de sus
+ * proyectos, porque la dirección y el contacto son los mismos. Nunca lanza.
+ */
+export async function recordClientChanges(input: {
+  actorEmail: string;
+  before: ClientData;
+  after: ClientData;
+  projects: Array<{ id: string; publicCode: string }>;
+}): Promise<void> {
+  const fields: Array<[string, (client: ClientData) => string]> = [
+    ["Nombre", (c) => `${c.firstName} ${c.lastName}`.trim()],
+    ["Email", (c) => c.email ?? ""],
+    ["Teléfono", (c) => c.phone ?? ""],
+    ["Dirección", (c) => c.address ?? ""],
+  ];
+  const quoted = (value: string) => (value ? `“${value}”` : "vacío");
+  const detail = fields
+    .filter(([, read]) => read(input.before) !== read(input.after))
+    .map(
+      ([label, read]) =>
+        `${label}: ${quoted(read(input.before))} → ${quoted(read(input.after))}`,
+    )
+    .join(" · ");
+  if (!detail) return;
+  await Promise.all(
+    input.projects.map((project) =>
+      recordAudit({
+        action: "CLIENT_UPDATE",
+        actorEmail: input.actorEmail,
+        target: project.id,
+        detail: `${project.publicCode}: ${detail}`,
+      }),
+    ),
   );
 }

@@ -15,7 +15,8 @@ const AUTO_SYNC_MS = 5 * 60_000;
 // sincronización si la última fue hace menos de AUTO_SYNC_MS.
 let lastSyncStartedAt = 0;
 
-export function SyncButtons() {
+/** Con `hidden` no se ve, pero la sincronización automática sigue corriendo. */
+export function SyncButtons({ hidden = false }: { hidden?: boolean }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,6 +125,8 @@ export function SyncButtons() {
       setLoading(false);
     }
   }
+
+  if (hidden) return null;
 
   return (
     <div className="flex flex-col gap-2">

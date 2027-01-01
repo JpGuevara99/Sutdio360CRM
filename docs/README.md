@@ -10,7 +10,7 @@ No es un manual de programación. El código vive en `src/`. Aquí se explica el
 | --- | --- | --- |
 | [Seguridad](./seguridad.md) | Cliente y dueños de la empresa | Listo |
 | [Cómo documentar](./como-documentar.md) | Quien mantiene esta carpeta | Listo |
-| Dashboard | Equipo que usa la app | Pendiente |
+| [Dashboard](./dashboard.md) | Equipo que usa la app | Listo |
 | Proyectos (Kanban, cierre, seguimientos) | Equipo | Pendiente |
 | [Calendario (visitas y acciones)](./calendario.md) | Equipo | Listo |
 | [Tareas](./tareas.md) | Equipo | Listo |

@@ -10,13 +10,13 @@ Para qué sirve: anotar lo que hay que hacer, de un proyecto, de un cliente o en
 - Verlas como **Lista** o como **Tablero**. En el tablero se arrastra la tarjeta o se usan las flechas.
 - Buscar, filtrar por enlace, prioridad o responsable, y completar o eliminar varias a la vez (en computador).
 
-Las tareas también están en la ficha del proyecto, en el panel lateral de Proyectos, en la ficha del cliente (con las de todos sus proyectos) y en el Calendario, si tienen fecha.
+Las tareas también están en la ficha del proyecto, en el panel lateral de Proyectos, en la ficha del cliente (con las de todos sus proyectos) y en el Calendario, si tienen fecha. Las pendientes se ven además en el [Dashboard](./dashboard.md).
 
 ## Cómo funciona con Google Tasks
 
 - Se usa la misma lista de Google Tasks en la que el CRM crea los seguimientos.
 - Lo que se guarda en el CRM aparece en Google al instante, con un enlace para volver a la tarea.
-- Lo que se anota, cambia, completa o borra en Google llega al CRM al abrir Tareas o el Calendario.
+- Lo que se anota, cambia, completa o borra en Google llega al CRM al abrir el Dashboard, Tareas o el Calendario.
 - Google solo guarda nombre, notas, fecha y si está completada. La prioridad, el responsable, el enlace y los estados "En curso" y "En revisión" viven en el CRM.
 
 ## Reglas que hay que respetar

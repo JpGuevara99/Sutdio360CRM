@@ -3048,6 +3048,23 @@ export async function updateRoofOptimizerSettings(
   return { slots, updatedAt: now };
 }
 
+/** Bloques del dashboard que ocultó cada persona. */
+export async function getDashboardHidden(uid: string): Promise<string[]> {
+  const snap = await getAdminDb().collection("dashboardPrefs").doc(uid).get();
+  const hidden: unknown = snap.data()?.hidden;
+  return Array.isArray(hidden) ? hidden.map(String) : [];
+}
+
+export async function setDashboardHidden(
+  uid: string,
+  hidden: string[],
+): Promise<void> {
+  await getAdminDb()
+    .collection("dashboardPrefs")
+    .doc(uid)
+    .set({ hidden, updatedAt: new Date() });
+}
+
 // ---------------------------------------------------------------------------
 // Imágenes de la cotización. El contenido va en base64 dentro del documento
 // (máx. ~700 KB por imagen: el navegador la comprime antes de subirla), así

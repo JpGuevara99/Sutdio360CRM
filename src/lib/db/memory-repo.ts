@@ -97,6 +97,7 @@ type StoreShape = {
   calendarEventVersions?: Record<string, string>;
   companySettings: CompanySettings | null;
   followUpSettings: FollowUpSettings | null;
+  dashboardHidden?: Record<string, string[]>;
 };
 
 const DATA_PATH = path.join(process.cwd(), ".data", "store.json");
@@ -2428,6 +2429,21 @@ export async function updateRoofOptimizerSettings(
   store.roofOptimizerSettings = { slots: { ...slots }, updatedAt: new Date() };
   await save(store);
   return { ...store.roofOptimizerSettings };
+}
+
+/** Bloques del dashboard que ocultó cada persona. */
+export async function getDashboardHidden(uid: string): Promise<string[]> {
+  const store = await load();
+  return [...(store.dashboardHidden?.[uid] ?? [])];
+}
+
+export async function setDashboardHidden(
+  uid: string,
+  hidden: string[],
+): Promise<void> {
+  const store = await load();
+  store.dashboardHidden = { ...store.dashboardHidden, [uid]: [...hidden] };
+  await save(store);
 }
 
 // Imágenes de la cotización ------------------------------------------------

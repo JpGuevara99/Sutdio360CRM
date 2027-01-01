@@ -24,7 +24,7 @@ export default async function TasksPage({
   return (
     <>
       <TopBar title="Tareas" />
-      <PageBody>
+      <PageBody fill>
         <TasksClient
           today={dayInChile(new Date())}
           initialTasks={tasks}

@@ -2,6 +2,7 @@
 
 import {
   DndContext,
+  DragOverlay,
   MouseSensor,
   TouchSensor,
   pointerWithin,
@@ -54,18 +55,26 @@ export function TasksBoard({
     }),
   );
 
+  // La tarjeta arrastrada va en una capa aparte: dentro de la columna, que
+  // tiene su propio scroll, quedaría recortada.
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragging = tasks.find((t) => t.id === draggingId);
+
   return (
     <DndContext
       id="tasks-board"
       sensors={sensors}
       collisionDetection={pointerWithin}
+      onDragStart={({ active }) => setDraggingId(String(active.id))}
+      onDragCancel={() => setDraggingId(null)}
       onDragEnd={({ active, over }) => {
+        setDraggingId(null);
         const task = tasks.find((t) => t.id === active.id);
         const status = over?.id as TaskStatus | undefined;
         if (task && status && task.status !== status) onMove(task, status);
       }}
     >
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-1">
         {columns.map((status) => (
           <Column
             key={status}
@@ -79,6 +88,13 @@ export function TasksBoard({
           />
         ))}
       </div>
+      <DragOverlay dropAnimation={null}>
+        {dragging ? (
+          <div className="cursor-grabbing rounded-lg border border-primary bg-surface p-3 text-sm font-medium text-foreground shadow-lg">
+            <p className="line-clamp-3 break-words">{dragging.title}</p>
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 }
@@ -104,11 +120,11 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={label}
-      className={`flex min-h-64 w-[17rem] shrink-0 flex-col rounded-xl border p-3 md:w-auto md:min-w-56 md:flex-1 ${
+      className={`flex h-full min-h-0 w-[17rem] shrink-0 flex-col rounded-xl border p-2 md:w-auto md:min-w-56 md:flex-1 ${
         isOver ? "border-primary bg-primary-soft/40" : "border-border bg-surface-muted"
       }`}
     >
-      <div className="mb-3 flex items-center justify-between gap-2 px-1">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-2 pb-2 pt-1">
         <h3 className="text-sm font-semibold text-foreground">{label}</h3>
         <span
           className={`min-w-6 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums ${COUNT_TONE[status]}`}
@@ -116,6 +132,7 @@ function Column({
           {tasks.length}
         </span>
       </div>
+      <div className="pipeline-column-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <ul className="space-y-2">
         {tasks.slice(0, limit).map((task) => (
           <Card
@@ -131,11 +148,12 @@ function Column({
         <button
           type="button"
           onClick={() => setLimit((n) => n + COLUMN_LIMIT)}
-          className="mt-2 rounded-lg py-1.5 text-xs font-medium text-primary-text hover:bg-hover"
+          className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-primary-text hover:bg-hover"
         >
           Ver {Math.min(COLUMN_LIMIT, tasks.length - limit)} más
         </button>
       ) : null}
+      </div>
     </section>
   );
 }
@@ -152,7 +170,7 @@ function Card({
   onOpen: (task: TaskItem) => void;
 }) {
   const movable = task.kind === "task";
-  const { setNodeRef, listeners, transform, isDragging } = useDraggable({
+  const { setNodeRef, listeners, isDragging } = useDraggable({
     id: task.id,
     disabled: !movable,
   });
@@ -162,13 +180,8 @@ function Card({
     <li
       ref={setNodeRef}
       {...listeners}
-      style={
-        transform
-          ? { transform: `translate(${transform.x}px, ${transform.y}px)` }
-          : undefined
-      }
       className={`rounded-lg border border-border bg-surface p-3 ${
-        isDragging ? "relative z-20 opacity-90 shadow-lg" : ""
+        isDragging ? "opacity-40" : ""
       } ${movable ? "cursor-grab select-none" : ""}`}
     >
       <div className="flex items-start justify-between gap-2">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EntityCode } from "@/components/crm/EntityCode";
 import { CheckIcon } from "@/components/crm/LineIcons";
 import { notifyProjectHistoryChanged } from "@/components/crm/ProjectHistoryPanel";
+import { notifyTasksChanged } from "@/lib/crm/task-events";
 import { TASK_PRIORITY_LABELS, type TaskItem } from "@/lib/crm/tasks";
 import type { TaskPriority } from "@/lib/crm/types";
 
@@ -31,6 +32,7 @@ export async function requestTask(
   for (const item of [task, json.task]) {
     if (item?.link?.kind === "project") notifyProjectHistoryChanged(item.link.id);
   }
+  notifyTasksChanged();
   return json.task ?? null;
 }
 

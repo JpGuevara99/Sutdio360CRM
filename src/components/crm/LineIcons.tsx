@@ -114,3 +114,39 @@ export function SlidersIcon({ size = 15 }: { size?: number }) {
     </Svg>
   );
 }
+
+export function SearchIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </Svg>
+  );
+}
+
+export function BellIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9Z" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </Svg>
+  );
+}
+
+export function AlarmIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="13" r="7.5" />
+      <path d="M12 9v4l2.5 2M3 6l3-3M21 6l-3-3" />
+    </Svg>
+  );
+}
+
+export function HelpIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.7 2.4-2.7 4M12 17.2v.1" />
+    </Svg>
+  );
+}

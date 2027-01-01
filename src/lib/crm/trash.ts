@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { withdrawProjectExecutions } from "@/lib/crm/work-execution-sync";
 import {
   TRASH_RETENTION_DAYS,
   type TrashedClient,
@@ -65,6 +66,7 @@ export async function trashProject(projectId: string): Promise<void> {
   if (project.deletedAt) return;
 
   await db.setProjectTrashed(projectId, { deletedAt: new Date() });
+  await withdrawProjectExecutions(projectId);
   await driveTrash(project.driveFolderId);
 }
 
@@ -81,6 +83,7 @@ export async function trashClient(clientId: string): Promise<void> {
       deletedAt: now,
       deletedWithClient: true,
     });
+    await withdrawProjectExecutions(project.id);
   }
   await db.setClientTrashed(clientId, now);
 
@@ -128,6 +131,7 @@ export async function purgeProject(projectId: string): Promise<void> {
   const trashed = await db.listTrashedProjects();
   const project = trashed.find((p) => p.id === projectId);
   await driveDeleteForever(project?.driveFolderId ?? null);
+  await withdrawProjectExecutions(projectId);
   await db.hardDeleteProject(projectId);
 }
 
@@ -139,6 +143,7 @@ export async function purgeClient(clientId: string): Promise<void> {
     includeDeleted: true,
   });
   for (const project of projects) {
+    await withdrawProjectExecutions(project.id);
     await db.hardDeleteProject(project.id);
   }
   await driveDeleteForever(client.driveFolderId);

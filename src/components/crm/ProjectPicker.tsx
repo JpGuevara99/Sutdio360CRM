@@ -41,11 +41,14 @@ export function ProjectPicker({
   value,
   onChange,
   labelledBy,
+  required = false,
 }: {
   projects: OptimizerProjectOption[];
   value: string | null;
   onChange: (id: string | null) => void;
   labelledBy?: string;
+  /** Sin la opción "Sin proyecto" */
+  required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -119,7 +122,9 @@ export function ProjectPicker({
             <EntityCode code={selected.publicCode} />
           </>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-muted">Sin proyecto (vincular después)</span>
+          <span className="min-w-0 flex-1 truncate text-muted">
+            {required ? "Elegir proyecto…" : "Sin proyecto (vincular después)"}
+          </span>
         )}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-muted">
           <path d="m6 9 6 6 6-6" />
@@ -192,15 +197,17 @@ export function ProjectPicker({
           </div>
 
           <ul className="flex-1 overflow-y-auto py-1">
-            <li>
-              <button
-                type="button"
-                onClick={() => choose(null)}
-                className={`w-full px-3 py-2 text-left text-sm hover:bg-hover ${value === null ? "bg-primary-soft text-primary-text" : "text-muted-strong"}`}
-              >
-                Sin proyecto (vincular después)
-              </button>
-            </li>
+            {!required ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => choose(null)}
+                  className={`w-full px-3 py-2 text-left text-sm hover:bg-hover ${value === null ? "bg-primary-soft text-primary-text" : "text-muted-strong"}`}
+                >
+                  Sin proyecto (vincular después)
+                </button>
+              </li>
+            ) : null}
             {filtered.length === 0 ? (
               <li className="px-3 py-6 text-center text-sm text-muted">
                 Ningún proyecto coincide.

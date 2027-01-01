@@ -34,6 +34,9 @@ import type {
   QuoteImageWithData,
   RoofDraftInput,
   RoofDraftSnapshot,
+  WorkExecution,
+  WorkExecutionGoogleSync,
+  WorkExecutionStatus,
   RoofOptimizerSettings,
   ProjectNote,
   ProjectStatus,
@@ -1332,6 +1335,7 @@ export async function hardDeleteProject(id: string): Promise<void> {
     "projectExpenses",
     "projectPayments",
     "purchaseOrders",
+    "workExecutions",
     "visits",
     "fileRefs",
   ]) {
@@ -3129,4 +3133,69 @@ async function deleteQuoteImagesWhere(field: "quoteId" | "projectId", value: str
     for (const doc of snap.docs.slice(i, i + 20)) batch.delete(doc.ref);
     await batch.commit();
   }
+}
+
+export type WorkExecutionWrite = Omit<
+  WorkExecution,
+  "id" | "createdAt" | "updatedAt"
+>;
+
+function mapWorkExecution(id: string, data: DocumentData): WorkExecution {
+  return {
+    id,
+    projectId: data.projectId,
+    title: String(data.title ?? ""),
+    status: (data.status ?? "PENDIENTE") as WorkExecutionStatus,
+    allDay: Boolean(data.allDay),
+    startAt: toDate(data.startAt ?? data.createdAt),
+    endAt: toDate(data.endAt ?? data.startAt ?? data.createdAt),
+    responsible: String(data.responsible ?? ""),
+    address: String(data.address ?? ""),
+    notes: String(data.notes ?? ""),
+    googleEventId: data.googleEventId ?? null,
+    googleHtmlLink: data.googleHtmlLink ?? null,
+    googleVersion: data.googleVersion ?? null,
+    googleSync: (data.googleSync ?? "PENDING") as WorkExecutionGoogleSync,
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export async function listWorkExecutions(): Promise<WorkExecution[]> {
+  const docs = await readCollection("workExecutions");
+  return docs
+    .map((d) => mapWorkExecution(d.id, d.data))
+    .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+}
+
+export async function getWorkExecutionById(
+  id: string,
+): Promise<WorkExecution | null> {
+  const snap = await getAdminDb().collection("workExecutions").doc(id).get();
+  if (!snap.exists) return null;
+  return mapWorkExecution(snap.id, snap.data()!);
+}
+
+export async function createWorkExecution(
+  input: WorkExecutionWrite,
+): Promise<WorkExecution> {
+  const id = createId("exe");
+  const now = new Date();
+  const payload = { ...input, createdAt: now, updatedAt: now };
+  await getAdminDb().collection("workExecutions").doc(id).set(payload);
+  return mapWorkExecution(id, payload);
+}
+
+export async function updateWorkExecution(
+  id: string,
+  data: Partial<WorkExecutionWrite>,
+): Promise<WorkExecution> {
+  const ref = getAdminDb().collection("workExecutions").doc(id);
+  await ref.update(stripUndefined({ ...data, updatedAt: new Date() }));
+  const fresh = await ref.get();
+  return mapWorkExecution(fresh.id, fresh.data()!);
+}
+
+export async function deleteWorkExecution(id: string): Promise<void> {
+  await getAdminDb().collection("workExecutions").doc(id).delete();
 }

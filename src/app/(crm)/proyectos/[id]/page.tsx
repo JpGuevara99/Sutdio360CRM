@@ -11,6 +11,7 @@ import { ProjectNotesPanel } from "@/components/crm/ProjectNotesPanel";
 import { ProjectClosedAmount } from "@/components/crm/ProjectClosedAmount";
 import { ProjectHistoryPanel } from "@/components/crm/ProjectHistoryPanel";
 import { ProjectExpensesPanel } from "@/components/crm/ProjectExpensesPanel";
+import { ProjectExecutionsSection } from "@/components/crm/ProjectExecutionsSection";
 import { ProjectFilesPanel } from "@/components/crm/ProjectFilesPanel";
 import { ProjectQuotesSection } from "@/components/crm/ProjectQuotesSection";
 import { ProjectRoofDraftsSection } from "@/components/crm/ProjectRoofDraftsSection";
@@ -88,6 +89,7 @@ export default async function ProjectDetailPage({
     expenseSummary.payments.length > 0;
 
   const sections: Array<{ id: string; label: string }> = [
+    { id: "ejecuciones", label: "Ejecuciones" },
     { id: "cotizaciones", label: `Cotizaciones (${quotes.length})` },
     { id: "mediciones", label: "Mediciones de techo" },
     ...(showExpenses
@@ -275,6 +277,13 @@ export default async function ProjectDetailPage({
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
           <div className="min-w-0 space-y-6">
+            <div id="ejecuciones" className="scroll-mt-4">
+              <ProjectExecutionsSection
+                key={project.id}
+                projectId={project.id}
+                projectAddress={project.client.address}
+              />
+            </div>
             <div id="cotizaciones" className="scroll-mt-4">
               <ProjectQuotesSection projectId={project.id} quotes={quotes} />
             </div>

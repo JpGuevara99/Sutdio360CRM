@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { createId } from "@/lib/db/serialize";
 import type {
+  WorkExecution,
   AuditAction,
   AuditLog,
   ChileAddress,
@@ -79,6 +80,7 @@ type StoreShape = {
   suppliers: Supplier[];
   supplierPrices: SupplierPrice[];
   roofDrafts: RoofDraft[];
+  workExecutions: WorkExecution[];
   quoteImages: QuoteImageWithData[];
   roofOptimizerSettings: RoofOptimizerSettings | null;
   quotes: Quote[];
@@ -133,6 +135,7 @@ function emptyStore(): StoreShape {
     suppliers: [],
     supplierPrices: [],
     roofDrafts: [],
+    workExecutions: [],
     quoteImages: [],
     roofOptimizerSettings: null,
     quotes: [],
@@ -274,6 +277,13 @@ async function load(): Promise<StoreShape> {
       note: String(p.note ?? ""),
       createdAt: new Date(p.createdAt),
       updatedAt: new Date(p.updatedAt ?? p.createdAt),
+    }));
+    parsed.workExecutions = (parsed.workExecutions ?? []).map((e) => ({
+      ...e,
+      startAt: new Date(e.startAt),
+      endAt: new Date(e.endAt),
+      createdAt: new Date(e.createdAt),
+      updatedAt: new Date(e.updatedAt ?? e.createdAt),
     }));
     parsed.roofDrafts = (parsed.roofDrafts ?? []).map((d) => ({
       ...d,
@@ -778,6 +788,9 @@ export async function hardDeleteProject(id: string): Promise<void> {
   );
   store.purchaseOrders = store.purchaseOrders.filter(
     (o) => o.projectId !== id,
+  );
+  store.workExecutions = store.workExecutions.filter(
+    (e) => e.projectId !== id,
   );
   store.visits = store.visits.filter((v) => v.projectId !== id);
   store.files = store.files.filter((f) => f.projectId !== id);
@@ -2476,5 +2489,64 @@ export async function updateQuoteImage(
 export async function deleteQuoteImage(id: string): Promise<void> {
   const store = await load();
   store.quoteImages = store.quoteImages.filter((i) => i.id !== id);
+  await save(store);
+}
+
+export type WorkExecutionWrite = Omit<
+  WorkExecution,
+  "id" | "createdAt" | "updatedAt"
+>;
+
+export async function listWorkExecutions(): Promise<WorkExecution[]> {
+  const store = await load();
+  return store.workExecutions
+    .map((e) => ({ ...e }))
+    .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+}
+
+export async function getWorkExecutionById(
+  id: string,
+): Promise<WorkExecution | null> {
+  const store = await load();
+  const found = store.workExecutions.find((e) => e.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function createWorkExecution(
+  input: WorkExecutionWrite,
+): Promise<WorkExecution> {
+  const store = await load();
+  const now = new Date();
+  const execution: WorkExecution = {
+    id: createId("exe"),
+    ...input,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.workExecutions.push(execution);
+  await save(store);
+  return { ...execution };
+}
+
+export async function updateWorkExecution(
+  id: string,
+  data: Partial<WorkExecutionWrite>,
+): Promise<WorkExecution> {
+  const store = await load();
+  const index = store.workExecutions.findIndex((e) => e.id === id);
+  if (index < 0) throw new Error("Work execution not found");
+  const next = {
+    ...store.workExecutions[index],
+    ...data,
+    updatedAt: new Date(),
+  };
+  store.workExecutions[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deleteWorkExecution(id: string): Promise<void> {
+  const store = await load();
+  store.workExecutions = store.workExecutions.filter((e) => e.id !== id);
   await save(store);
 }

@@ -11,6 +11,7 @@ import {
   CloseIcon,
   HelpIcon,
 } from "@/components/crm/LineIcons";
+import { PreferencesModal } from "@/components/crm/PreferencesModal";
 import { useNotifications } from "@/components/crm/useNotifications";
 import { confirmNavigation } from "@/lib/crm/nav-history";
 import { NOTIFICATION_GROUPS } from "@/lib/crm/notifications";
@@ -30,6 +31,7 @@ export function GeneralBar() {
   const { user, logout, configured } = useAuth();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   const bar = useRef<HTMLDivElement>(null);
   const {
@@ -67,6 +69,7 @@ export function GeneralBar() {
     };
   }, [panel]);
 
+  const closePreferences = useCallback(() => setPreferencesOpen(false), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
 
   function go(href: string) {
@@ -307,6 +310,16 @@ export function GeneralBar() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setPanel(null);
+                setPreferencesOpen(true);
+              }}
+              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-foreground hover:bg-hover"
+            >
+              Preferencias
+            </button>
+            <button
+              type="button"
               onClick={() => void logout()}
               className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-primary-text hover:bg-hover"
             >
@@ -356,6 +369,8 @@ export function GeneralBar() {
           ))}
         </div>
       ) : null}
+
+      {preferencesOpen ? <PreferencesModal onClose={closePreferences} /> : null}
 
       {helpOpen ? (
         <HelpModal

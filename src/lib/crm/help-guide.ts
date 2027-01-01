@@ -12,6 +12,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Muestra las visitas de hoy, las tareas pendientes y cómo van las cotizaciones.",
       "Con Personalizar eliges qué bloques se ven. Solo cambia tu vista.",
+      "Sincronizar trae al momento lo nuevo de Google. Lo automático se maneja en Preferencias, en el círculo con tus iniciales.",
     ],
   },
   {

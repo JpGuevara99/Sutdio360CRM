@@ -150,3 +150,12 @@ export function HelpIcon({ size = 15 }: { size?: number }) {
     </Svg>
   );
 }
+
+export function SyncIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4l1.7-2M20 20v-5h-5" />
+    </Svg>
+  );
+}

@@ -1,7 +1,5 @@
 import { startOfDay, endOfDay } from "date-fns";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
-import { TopBar } from "@/components/crm/TopBar";
-import { PageBody } from "@/components/crm/PageBody";
 import { DashboardClient } from "@/components/crm/DashboardClient";
 import {
   buildDashboardMetrics,
@@ -72,19 +70,14 @@ export default async function DashboardPage() {
   };
 
   return (
-    <>
-      <TopBar title="Dashboard CRM" />
-      <PageBody>
-        <DashboardClient
-          usingFirestore={usingFirestore()}
-          initial={initial}
-          initialHidden={parseHiddenBlocks(hidden)}
-          today={dayInChile(now)}
-          initialTasks={tasks}
-          projects={projectPickerOptions(projects)}
-          clients={clientPickerOptions(clients)}
-        />
-      </PageBody>
-    </>
+    <DashboardClient
+      usingFirestore={usingFirestore()}
+      initial={initial}
+      initialHidden={parseHiddenBlocks(hidden)}
+      today={dayInChile(now)}
+      initialTasks={tasks}
+      projects={projectPickerOptions(projects)}
+      clients={clientPickerOptions(clients)}
+    />
   );
 }

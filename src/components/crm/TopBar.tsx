@@ -24,6 +24,7 @@ export function TopBar({
   code,
   backHref,
   crumbs,
+  actions,
 }: {
   title: string;
   /** Código del proyecto o cliente, como etiqueta chica junto al título (P12). */
@@ -35,6 +36,8 @@ export function TopBar({
   backHref?: string;
   /** Migas hacia arriba en la jerarquía: Clientes › Constructora Pérez › Techo terraza. */
   crumbs?: TopBarCrumb[];
+  /** Botones de la página, a la derecha del título. */
+  actions?: React.ReactNode;
 }) {
   const router = useRouter();
   const previous = usePreviousPage();
@@ -47,7 +50,7 @@ export function TopBar({
   }
 
   return (
-    <header className="print:hidden flex h-14 shrink-0 items-center bg-background px-4 pt-1 md:px-6">
+    <header className="print:hidden flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 pt-1 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
         {backTarget ? (
           <button
@@ -94,6 +97,9 @@ export function TopBar({
           {code ? <EntityCode code={code} className="ml-2" /> : null}
         </nav>
       </div>
+      {actions ? (
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      ) : null}
     </header>
   );
 }

@@ -21,6 +21,7 @@ import {
   uploadExpenseAttachments,
 } from "@/components/crm/ExpenseAttachments";
 import { ProjectPurchaseOrdersSection } from "@/components/crm/ProjectPurchaseOrdersSection";
+import { ProjectPurchasePickerModal } from "@/components/crm/ProjectPurchasePickerModal";
 import { ProjectPaymentsSection } from "@/components/crm/ProjectPaymentsSection";
 import { PROJECT_PAYMENT_METHOD_LABELS } from "@/lib/crm/labels";
 import type { ProjectExpenseSummary } from "@/lib/crm/project-expense-summary";
@@ -69,6 +70,7 @@ export function ProjectExpensesPanel({
   );
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [pickingPurchases, setPickingPurchases] = useState(false);
   const [editing, setEditing] = useState<SerializedExpense | null>(null);
   const [deleting, setDeleting] = useState<SerializedExpense | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -259,14 +261,23 @@ export function ProjectExpensesPanel({
           ) : null}
         </div>
         {summary?.canAdd ? (
-          <button
-            type="button"
-            onClick={openAdd}
-            className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
-          >
-            <PlusIcon />
-            Agregar gasto
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPickingPurchases(true)}
+              className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-strong hover:bg-hover"
+            >
+              Traer desde Compras
+            </button>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"
+            >
+              <PlusIcon />
+              Agregar gasto
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -524,6 +535,14 @@ export function ProjectExpensesPanel({
           </div>
         </>
       )}
+
+      {pickingPurchases ? (
+        <ProjectPurchasePickerModal
+          projectId={projectId}
+          onClose={() => setPickingPurchases(false)}
+          onAssigned={() => void afterChange()}
+        />
+      ) : null}
 
       {formOpen ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">

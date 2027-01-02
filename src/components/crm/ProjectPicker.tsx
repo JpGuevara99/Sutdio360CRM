@@ -42,6 +42,7 @@ export function ProjectPicker({
   onChange,
   labelledBy,
   required = false,
+  initialStatus = "active",
 }: {
   projects: OptimizerProjectOption[];
   value: string | null;
@@ -49,10 +50,12 @@ export function ProjectPicker({
   labelledBy?: string;
   /** Sin la opción "Sin proyecto" */
   required?: boolean;
+  /** Filtro de estado con que parte la lista */
+  initialStatus?: "active" | "all";
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [status, setStatus] = useState<StatusFilter>(initialStatus);
   const [sort, setSort] = useState<SortOrder>("recent");
   const [limit, setLimit] = useState(PAGE);
   const rootRef = useRef<HTMLDivElement | null>(null);

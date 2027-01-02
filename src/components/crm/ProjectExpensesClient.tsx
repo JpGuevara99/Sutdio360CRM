@@ -346,6 +346,10 @@ export function ProjectExpensesClient({
           label="Gastos en ejecución"
           value={formatClp(data.executionExpenseAmount)}
         />
+        <StatCard
+          label="Gastos generales de la empresa"
+          value={formatClp(data.generalExpenseAmount ?? 0)}
+        />
       </section>
 
       <section className="rounded-xl border border-border bg-surface p-4 shadow-sm">

@@ -52,7 +52,7 @@ export const PROJECT_EXPENSE_CATEGORY_LABELS: Record<
 
 export const PROJECT_EXPENSE_CATEGORIES = Object.keys(
   PROJECT_EXPENSE_CATEGORY_LABELS,
-) as ProjectExpenseCategory[];
+) as [ProjectExpenseCategory, ...ProjectExpenseCategory[]];
 
 export const PROJECT_PAYMENT_METHOD_LABELS: Record<
   ProjectPaymentMethod,

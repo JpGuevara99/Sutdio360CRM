@@ -7,6 +7,7 @@ import {
   describeExpenseChanges,
 } from "@/lib/crm/project-expense-audit";
 import { serializeExpense } from "@/lib/crm/project-expense-metrics";
+import { UNASSIGNED_PURCHASE } from "@/lib/crm/purchases";
 import { formatPurchaseOrderCode } from "@/lib/crm/purchase-orders";
 import { db } from "@/lib/db";
 
@@ -97,6 +98,12 @@ export async function PATCH(
       });
     }
   }
+  if (patch.category !== undefined && patch.category !== before.category) {
+    const purchase = await db.findPurchaseByExpenseId(expenseId);
+    if (purchase) {
+      await db.updatePurchase(purchase.id, { projectCategory: patch.category });
+    }
+  }
   const changes = describeExpenseChanges(before, expense);
   if (changes) {
     const project = await db.getProjectById(id);
@@ -136,6 +143,11 @@ export async function DELETE(
       registeredAt: null,
     });
   }
+  // Si venía de una compra, la compra vuelve a quedar por asignar.
+  const linkedPurchase = await db.findPurchaseByExpenseId(expenseId);
+  if (linkedPurchase) {
+    await db.updatePurchase(linkedPurchase.id, UNASSIGNED_PURCHASE);
+  }
   const project = await db.getProjectById(id);
   await recordAudit({
     action: "PROJECT_EXPENSE_DELETE",
@@ -145,7 +157,7 @@ export async function DELETE(
       linkedOrder
         ? ` (${formatPurchaseOrderCode(linkedOrder.number)} vuelve a pendiente)`
         : ""
-    }`,
+    }${linkedPurchase ? " (la compra vuelve a estar por asignar)" : ""}`,
   });
   return NextResponse.json({ ok: true });
 }

@@ -21,6 +21,7 @@ La app está pensada para **uso interno del equipo**. Nadie ajeno a la empresa p
   - vaciar la papelera o restaurarla por completo
   - borrar etapas del pipeline
   - cambiar ajustes globales (empresa y seguimientos)
+  - conectar, cambiar o eliminar la conexión con el SII
 
 ## Datos y archivos
 
@@ -45,6 +46,14 @@ Queda registro de quién hizo estas acciones, y cuándo:
 - restaurar o borrar de forma definitiva
 - cambiar configuraciones
 
+## Conexión con el SII
+
+- Es opcional. La ingresa un administrador en Preferencias, idealmente con un **usuario autorizado de permisos limitados**, no con la clave principal.
+- La clave se guarda **cifrada** y la pantalla nunca la vuelve a mostrar. La llave para leerla está en el servidor, no en la base de datos.
+- En cada consulta, la clave **se envía a SimpleAPI**, una empresa externa que lee el SII. Declara que no la guarda, pero no podemos comprobarlo.
+- Si el ingreso falla, el CRM deja de intentar hasta que un administrador la revise.
+- Al eliminar la conexión se borra la clave. Conviene además cambiarla en el SII.
+
 ## Integraciones de Google
 
 - Calendar, Drive y Tasks se conectan con una **cuenta de servicio de la empresa**, no con las cuentas personales del equipo.
@@ -52,4 +61,4 @@ Queda registro de quién hizo estas acciones, y cuándo:
 
 ---
 
-*Última actualización: agosto 2026.*
+*Última actualización: enero 2027.*

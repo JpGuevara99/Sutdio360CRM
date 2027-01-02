@@ -8,7 +8,7 @@ export function escapeCsv(value: string): string {
   return value;
 }
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, delimiter = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -32,7 +32,7 @@ export function parseCsv(text: string): string[][] {
 
     if (char === '"') {
       inQuotes = true;
-    } else if (char === ",") {
+    } else if (char === delimiter) {
       row.push(cell.trim());
       cell = "";
     } else if (char === "\n") {

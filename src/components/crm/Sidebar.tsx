@@ -16,6 +16,7 @@ export type NavIconName =
   | "materials"
   | "quotes"
   | "finance"
+  | "purchases"
   | "suppliers"
   | "trash";
 
@@ -29,6 +30,7 @@ export const NAV: { href: string; label: string; icon: NavIconName }[] = [
   { href: "/cotizador", label: "Cotizador", icon: "quotes" },
   { href: "/optimizador", label: "Smart Optimizer", icon: "optimizer" },
   { href: "/finanzas", label: "Finanzas", icon: "finance" },
+  { href: "/compras", label: "Compras", icon: "purchases" },
   { href: "/proveedores", label: "Proveedores", icon: "suppliers" },
   { href: "/papelera", label: "Papelera de Reciclaje", icon: "trash" },
 ];
@@ -423,6 +425,12 @@ const NAV_ICON_PATHS: Record<NavIconName, React.ReactNode> = {
     <>
       <path d="M3 20h18" />
       <path d="M6 16v-5M10 16V8M14 16v-3M18 16V5" />
+    </>
+  ),
+  purchases: (
+    <>
+      <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2Z" />
+      <path d="M9 8h6M9 12h6" />
     </>
   ),
   suppliers: (

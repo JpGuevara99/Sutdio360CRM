@@ -1,5 +1,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { clientFullName } from "@/lib/crm/labels";
+import { purchaseAmount } from "@/lib/crm/purchases";
 import { entityCodeSearchText } from "@/lib/crm/project-codes";
 import {
   serializePayment,
@@ -11,6 +12,7 @@ import type {
   ProjectExpense,
   ProjectExpenseCategory,
   ProjectPayment,
+  Purchase,
   PipelineStage,
   Quote,
 } from "@/lib/crm/types";
@@ -85,6 +87,8 @@ export type ExpenseDashboard = {
   pendingAmount: number;
   /** Disponible real sumado: pagos − gastos de esos proyectos */
   availableAmount: number;
+  /** Gastos generales de la empresa (Compras), en el rango de fechas */
+  generalExpenseAmount: number;
 };
 
 export type SerializedExpense = {
@@ -194,6 +198,7 @@ export function buildExpenseDashboard(input: {
   projects: Array<Project & { client: Client }>;
   expenses: ProjectExpense[];
   payments?: ProjectPayment[];
+  purchases?: Purchase[];
   executionProjects?: Array<Project & { client: Client }>;
   approvedBudgetByProject?: Map<string, number>;
   from: Date | null;
@@ -359,5 +364,12 @@ export function buildExpenseDashboard(input: {
       0,
     ),
     availableAmount: allRows.reduce((sum, row) => sum + row.cashAvailable, 0),
+    generalExpenseAmount: (input.purchases ?? [])
+      .filter(
+        (p) =>
+          p.assignment === "GENERAL" &&
+          inRange(p.issueDate, input.from, input.to),
+      )
+      .reduce((sum, p) => sum + purchaseAmount(p), 0),
   };
 }

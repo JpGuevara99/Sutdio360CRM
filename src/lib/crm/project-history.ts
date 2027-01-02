@@ -34,6 +34,8 @@ export const PROJECT_HISTORY_LABELS: Partial<Record<AuditAction, string>> = {
   TASK_CREATE: "Tarea creada",
   TASK_UPDATE: "Tarea editada",
   TASK_DELETE: "Tarea eliminada",
+  PURCHASE_ASSIGN: "Compra asignada",
+  PURCHASE_UNASSIGN: "Compra quitada",
   PROJECT_TRASH: "Enviado a la papelera",
   TRASH_RESTORE: "Restaurado de la papelera",
 };

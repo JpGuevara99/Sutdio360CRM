@@ -5,14 +5,16 @@ import { requirePageSession } from "@/lib/auth/require-page-session";
 import { projectPickerOptions } from "@/lib/crm/project-picker-options";
 import { listExpenseProjects } from "@/lib/crm/purchase-assign";
 import { serializePurchase } from "@/lib/crm/purchases";
+import { siiMonth, siiStatus } from "@/lib/crm/sii-status";
 import { db } from "@/lib/db";
 
 export default async function PurchasesPage() {
   await requirePageSession();
-  const [purchases, assignable, projects] = await Promise.all([
+  const [purchases, assignable, projects, connection] = await Promise.all([
     db.listPurchases(),
     listExpenseProjects(),
     db.listProjects(),
+    db.getSiiConnection(),
   ]);
 
   return (
@@ -22,6 +24,8 @@ export default async function PurchasesPage() {
         <PurchasesClient
           initialPurchases={purchases.map(serializePurchase)}
           assignableProjects={projectPickerOptions(assignable)}
+          siiStatus={siiStatus(connection)}
+          currentMonth={siiMonth(new Date())}
           projects={projectPickerOptions(projects)}
         />
       </PageBody>

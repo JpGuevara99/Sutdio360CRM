@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CloseIcon } from "@/components/crm/LineIcons";
+import { SiiConnectionSection } from "@/components/crm/SiiConnectionSection";
 import { SwitchRow } from "@/components/crm/SwitchRow";
 import {
   useStoredValue,
@@ -116,6 +117,7 @@ export function PreferencesModal({ onClose }: { onClose: () => void }) {
               ) : null}
             </div>
           </div>
+          <SiiConnectionSection />
         </div>
       </div>
     </div>

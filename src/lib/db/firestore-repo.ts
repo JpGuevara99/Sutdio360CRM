@@ -14,6 +14,8 @@ import type {
   ClientWithProjects,
   CrmTask,
   CompanySettings,
+  SiiClaim,
+  SiiConnection,
   FileKind,
   FileRef,
   FollowUpSettings,
@@ -59,6 +61,7 @@ import type {
   ClientMatchReason,
   ClientMatchReview,
 } from "@/lib/crm/types";
+import { evaluateSiiClaim, type SiiClaimRequest } from "@/lib/crm/sii-claim";
 import {
   CLOSED_STAGE_NAME,
   DEFAULT_PIPELINE_STAGES,
@@ -1746,6 +1749,65 @@ export async function updateFollowUpSettings(input: {
       { merge: true },
     );
   return next;
+}
+
+const siiConnectionRef = () =>
+  getAdminDb().collection("meta").doc("siiConnection");
+
+function mapSiiConnection(data: DocumentData | undefined): SiiConnection | null {
+  if (!data?.passwordEnc) return null;
+  return {
+    companyRut: data.companyRut,
+    userRut: data.userRut,
+    passwordEnc: data.passwordEnc,
+    apiKeyEnc: data.apiKeyEnc,
+    monthlyLimit: data.monthlyLimit ?? 10,
+    queryMonth: data.queryMonth ?? "",
+    queryCount: data.queryCount ?? 0,
+    lastAttemptAt: data.lastAttemptAt ? toDate(data.lastAttemptAt) : null,
+    lastSuccessAt: data.lastSuccessAt ? toDate(data.lastSuccessAt) : null,
+    lastError: data.lastError ?? null,
+    blocked: data.blocked === true,
+    updatedBy: data.updatedBy ?? "",
+    updatedAt: toDate(data.updatedAt),
+  };
+}
+
+export async function getSiiConnection(): Promise<SiiConnection | null> {
+  return mapSiiConnection((await siiConnectionRef().get()).data());
+}
+
+export async function setSiiConnection(
+  connection: SiiConnection,
+): Promise<void> {
+  await siiConnectionRef().set(connection);
+}
+
+export async function deleteSiiConnection(): Promise<void> {
+  await siiConnectionRef().delete();
+}
+
+/** Resultado de una consulta. No hace nada si la conexión cambió entremedio. */
+export async function updateSiiConnectionStatus(
+  savedAt: Date,
+  patch: Partial<Pick<SiiConnection, "lastSuccessAt" | "lastError" | "blocked">>,
+): Promise<void> {
+  await getAdminDb().runTransaction(async (tx) => {
+    const current = mapSiiConnection((await tx.get(siiConnectionRef())).data());
+    if (current?.updatedAt.getTime() !== savedAt.getTime()) return;
+    tx.update(siiConnectionRef(), patch);
+  });
+}
+
+export async function claimSiiQuery(
+  request: SiiClaimRequest,
+): Promise<SiiClaim> {
+  return getAdminDb().runTransaction(async (tx) => {
+    const current = mapSiiConnection((await tx.get(siiConnectionRef())).data());
+    const { claim, patch } = evaluateSiiClaim(current, request);
+    if (patch) tx.update(siiConnectionRef(), patch);
+    return claim;
+  });
 }
 
 export async function getCalendarSyncToken(): Promise<string | null> {

@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionFromRequest } from "@/lib/auth/session";
-import { recordAudit } from "@/lib/crm/audit";
-import { linkExistingExpenses } from "@/lib/crm/purchase-assign";
-import { serializePurchase } from "@/lib/crm/purchases";
+import { importPurchases } from "@/lib/crm/purchase-import";
 import { parseSiiPurchases } from "@/lib/crm/sii-purchases-csv";
-import { db } from "@/lib/db";
 
 const bodySchema = z.object({
   csv: z.string().min(1).max(2_000_000),
@@ -30,21 +27,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const created = await db.createPurchases(parsed.purchases);
-  const linked = await linkExistingExpenses(created, session.email);
-  const linkedById = new Map(linked.map((p) => [p.id, p]));
-  if (created.length > 0) {
-    await recordAudit({
-      action: "PURCHASE_IMPORT",
+  return NextResponse.json(
+    await importPurchases(parsed.purchases, {
       actorEmail: session.email,
-      target: null,
-      detail: `${created.length} compras nuevas${body.data.fileName ? ` desde ${body.data.fileName}` : ""}`,
-    });
-  }
-  return NextResponse.json({
-    purchases: created.map((p) => serializePurchase(linkedById.get(p.id) ?? p)),
-    alreadyThere: parsed.purchases.length - created.length,
-    linked: linked.length,
-    errors: parsed.errors,
-  });
+      origin: body.data.fileName,
+      errors: parsed.errors,
+    }),
+  );
 }

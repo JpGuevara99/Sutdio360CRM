@@ -129,6 +129,11 @@ const CACHE_KEYS_BY_WRITE: Record<string, readonly string[]> = {
   createAuditLog: [],
   createFileRef: [],
   updateCompanySettings: [],
+  // La conexión con el SII se lee siempre directo, sin caché.
+  setSiiConnection: [],
+  deleteSiiConnection: [],
+  updateSiiConnectionStatus: [],
+  claimSiiQuery: [],
   updateFollowUpSettings: [],
   setCalendarSyncToken: [],
   setCalendarEventVersions: [],

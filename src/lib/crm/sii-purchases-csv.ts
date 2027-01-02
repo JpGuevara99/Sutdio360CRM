@@ -53,6 +53,62 @@ function parseDate(raw: string): Date | null {
     : null;
 }
 
+export type SiiRow = {
+  docType: string;
+  rut: string;
+  name: string;
+  folio: string;
+  date: string;
+  exempt: string;
+  net: string;
+  vat: string[];
+  total: string;
+};
+
+/** Valida un documento del SII, venga del archivo o de la conexión. */
+export function buildSiiPurchase(
+  row: SiiRow,
+): { purchase: PurchaseInput } | { error: string } {
+  const docType = row.docType.replace(/\D/g, "");
+  const issueDate = parseDate(row.date);
+  const total = parseAmount(row.total);
+  const exempt = parseAmount(row.exempt);
+  const net = parseAmount(row.net);
+  const vat = row.vat.map(parseAmount);
+  const id = purchaseDocumentId({
+    supplierRut: row.rut,
+    docType,
+    folio: row.folio,
+  });
+  if (!isValidRut(row.rut)) {
+    return { error: `RUT inválido (${row.rut || "vacío"})` };
+  }
+  if (!id || !docType) {
+    return { error: "falta el folio o el tipo de documento" };
+  }
+  if (!issueDate) return { error: `fecha inválida (${row.date || "vacía"})` };
+  if (total == null || exempt == null || net == null || vat.includes(null)) {
+    return { error: "monto inválido" };
+  }
+  return {
+    purchase: {
+      ...UNASSIGNED_PURCHASE,
+      id,
+      source: "SII",
+      docType,
+      supplierRut: formatRut(row.rut),
+      supplierName: row.name || formatRut(row.rut),
+      folio: row.folio,
+      issueDate,
+      exemptAmount: Math.abs(exempt),
+      netAmount: Math.abs(net),
+      vatAmount: vat.reduce<number>((sum, v) => sum + Math.abs(v ?? 0), 0),
+      total: Math.abs(total),
+      note: "",
+    },
+  };
+}
+
 export function parseSiiPurchases(text: string, fileName = ""): SiiCsvResult {
   if (/reclamad/i.test(fileName)) {
     return {
@@ -118,46 +174,22 @@ export function parseSiiPurchases(text: string, fileName = ""): SiiCsvResult {
     // Filas de continuación (otros impuestos del mismo documento) o totales.
     if (!folio && !rut) return;
 
-    const line = `Fila ${index + 2}`;
-    const docType = cell(idx.docType).replace(/\D/g, "");
-    const issueDate = parseDate(cell(idx.date));
-    const total = parseAmount(cell(idx.total));
-    const exempt = parseAmount(cell(idx.exempt));
-    const net = parseAmount(cell(idx.net));
-    const vat = vatColumns.map((i) => parseAmount(cell(i)));
-    const id = purchaseDocumentId({ supplierRut: rut, docType, folio });
-    if (!isValidRut(rut)) {
-      errors.push(`${line}: RUT inválido (${rut || "vacío"})`);
-      return;
-    }
-    if (!id || !docType) {
-      errors.push(`${line}: falta el folio o el tipo de documento`);
-      return;
-    }
-    if (!issueDate) {
-      errors.push(`${line}: fecha inválida (${cell(idx.date) || "vacía"})`);
-      return;
-    }
-    if (total == null || exempt == null || net == null || vat.includes(null)) {
-      errors.push(`${line}: monto inválido`);
-      return;
-    }
-    if (byId.has(id)) return;
-    byId.set(id, {
-      ...UNASSIGNED_PURCHASE,
-      id,
-      source: "SII",
-      docType,
-      supplierRut: formatRut(rut),
-      supplierName: cell(idx.name) || formatRut(rut),
+    const built = buildSiiPurchase({
+      docType: cell(idx.docType),
+      rut,
+      name: cell(idx.name),
       folio,
-      issueDate,
-      exemptAmount: Math.abs(exempt),
-      netAmount: Math.abs(net),
-      vatAmount: vat.reduce<number>((sum, v) => sum + Math.abs(v ?? 0), 0),
-      total: Math.abs(total),
-      note: "",
+      date: cell(idx.date),
+      exempt: cell(idx.exempt),
+      net: cell(idx.net),
+      vat: vatColumns.map(cell),
+      total: cell(idx.total),
     });
+    if ("error" in built) {
+      errors.push(`Fila ${index + 2}: ${built.error}`);
+    } else if (!byId.has(built.purchase.id)) {
+      byId.set(built.purchase.id, built.purchase);
+    }
   });
   return { ok: true, purchases: [...byId.values()], errors };
 }

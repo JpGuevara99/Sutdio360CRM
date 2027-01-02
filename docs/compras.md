@@ -15,6 +15,15 @@ Para qué sirve: juntar todas las compras de la empresa en un lugar y decir de q
 2. Abre **Compras** y descarga el detalle (un archivo CSV).
 3. En el CRM, entra a **Compras**, toca **Importar del SII** y elige el archivo. Puedes elegir varios meses a la vez.
 
+## Cómo se conecta el SII
+
+Un administrador abre **Preferencias** desde el círculo de la cuenta, toca **Conectar** e ingresa el RUT de la empresa, el RUT y la clave de un usuario autorizado y la API key de [SimpleAPI](https://www.simpleapi.cl), el servicio que lee el SII.
+
+- Las facturas llegan solas cada 4 días con el plan gratis (10 consultas al mes), o cada día con uno mayor. Hasta el día 10 se consulta el mes anterior.
+- **Actualizar desde el SII** trae al momento el mes que elijas y usa una consulta.
+- Si el SII rechaza el ingreso, la conexión queda en pausa para no bloquear la clave. Se reactiva al guardarla de nuevo en Preferencias.
+- Los documentos reclamados no se importan. Si una factura se reclama después de importada, hay que descartarla a mano.
+
 Importar el mismo mes dos veces no duplica nada ni cambia lo ya asignado.
 
 ## Cómo se asigna
@@ -39,6 +48,8 @@ También se puede hacer al revés: en un proyecto, **Traer desde Compras** muest
 
 - **"Este archivo es de ventas"**: se descargó la pestaña Ventas en vez de Compras.
 - **"No reconozco las columnas"**: se descargó el resumen o se modificó el archivo. Descarga el detalle y súbelo sin abrirlo en Excel.
+- **"En pausa" o "No se pudo entrar al SII"**: revisa en Preferencias el RUT, la clave y que el usuario tenga permiso sobre la empresa.
+- **"Ya se usaron las consultas de este mes"**: espera al día 1 o importa el archivo.
 - **"El proyecto ya tiene un gasto con ese número"**: revisa si es la misma compra con otro monto antes de asignarla igual.
 
 ## Qué no trae el archivo del SII

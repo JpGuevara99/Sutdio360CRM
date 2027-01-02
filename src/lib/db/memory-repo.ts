@@ -10,6 +10,8 @@ import type {
   Client,
   ClientWithProjects,
   CompanySettings,
+  SiiClaim,
+  SiiConnection,
   FileRef,
   FollowUpSettings,
   ProjectClosingOutcome,
@@ -47,6 +49,7 @@ import type {
   ClientMatchReason,
   ClientMatchReview,
 } from "@/lib/crm/types";
+import { evaluateSiiClaim, type SiiClaimRequest } from "@/lib/crm/sii-claim";
 import {
   CLOSED_STAGE_NAME,
   DEFAULT_PIPELINE_STAGES,
@@ -103,6 +106,7 @@ type StoreShape = {
   calendarSyncToken: string | null;
   calendarEventVersions?: Record<string, string>;
   companySettings: CompanySettings | null;
+  siiConnection?: SiiConnection | null;
   followUpSettings: FollowUpSettings | null;
   dashboardHidden?: Record<string, string[]>;
 };
@@ -1430,6 +1434,50 @@ export async function updateFollowUpSettings(input: {
   store.followUpSettings = next;
   await save(store);
   return next;
+}
+
+export async function getSiiConnection(): Promise<SiiConnection | null> {
+  const saved = (await load()).siiConnection;
+  if (!saved) return null;
+  const date = (value: Date | null) => (value ? new Date(value) : null);
+  return {
+    ...saved,
+    lastAttemptAt: date(saved.lastAttemptAt),
+    lastSuccessAt: date(saved.lastSuccessAt),
+    updatedAt: new Date(saved.updatedAt),
+  };
+}
+
+export async function setSiiConnection(
+  connection: SiiConnection,
+): Promise<void> {
+  const store = await load();
+  store.siiConnection = connection;
+  await save(store);
+}
+
+export async function deleteSiiConnection(): Promise<void> {
+  const store = await load();
+  store.siiConnection = null;
+  await save(store);
+}
+
+export async function updateSiiConnectionStatus(
+  savedAt: Date,
+  patch: Partial<Pick<SiiConnection, "lastSuccessAt" | "lastError" | "blocked">>,
+): Promise<void> {
+  const current = await getSiiConnection();
+  if (current?.updatedAt.getTime() !== savedAt.getTime()) return;
+  await setSiiConnection({ ...current, ...patch });
+}
+
+export async function claimSiiQuery(
+  request: SiiClaimRequest,
+): Promise<SiiClaim> {
+  const current = await getSiiConnection();
+  const { claim, patch } = evaluateSiiClaim(current, request);
+  if (current && patch) await setSiiConnection({ ...current, ...patch });
+  return claim;
 }
 
 export async function getCalendarSyncToken(): Promise<string | null> {

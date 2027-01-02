@@ -780,3 +780,25 @@ export type TrashedProject = Project & {
 export type TrashedClient = Client & {
   projects: Project[];
 };
+
+/** Conexión con el SII a través de SimpleAPI. Los secretos van cifrados. */
+export type SiiConnection = {
+  companyRut: string;
+  userRut: string;
+  passwordEnc: string;
+  apiKeyEnc: string;
+  /** Consultas al mes que incluye el plan de SimpleAPI */
+  monthlyLimit: number;
+  /** Mes (AAAA-MM) al que corresponde `queryCount` */
+  queryMonth: string;
+  queryCount: number;
+  lastAttemptAt: Date | null;
+  lastSuccessAt: Date | null;
+  lastError: string | null;
+  /** Las credenciales fallaron: no se reintenta hasta guardarlas de nuevo */
+  blocked: boolean;
+  updatedBy: string;
+  updatedAt: Date;
+};
+
+export type SiiClaim = "ok" | "missing" | "blocked" | "busy" | "quota";

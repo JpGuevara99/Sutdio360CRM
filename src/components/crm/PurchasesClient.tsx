@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { EntityCode } from "@/components/crm/EntityCode";
 import { PencilIcon, TrashIcon } from "@/components/crm/LineIcons";
@@ -14,6 +14,7 @@ import type { OptimizerProjectOption } from "@/components/crm/ProjectPicker";
 import { PurchaseAssignModal } from "@/components/crm/PurchaseAssignModal";
 import { PurchaseFormModal } from "@/components/crm/PurchaseFormModal";
 import {
+  FIELD,
   PRIMARY_BUTTON,
   PurchaseModal,
   PurchaseTotal,
@@ -28,6 +29,7 @@ import {
   purchaseAmount,
   type SerializedPurchase,
 } from "@/lib/crm/purchases";
+import { previousMonth, type SiiStatus } from "@/lib/crm/sii-status";
 import type { PurchaseAssignment } from "@/lib/crm/types";
 
 const TZ = "America/Santiago";
@@ -71,12 +73,17 @@ export function PurchasesClient({
   initialPurchases,
   assignableProjects,
   projects,
+  siiStatus,
+  currentMonth,
 }: {
   initialPurchases: SerializedPurchase[];
   /** Proyectos que admiten gastos */
   assignableProjects: OptimizerProjectOption[];
   /** Todos, para mostrar el nombre de los ya asignados */
   projects: OptimizerProjectOption[];
+  siiStatus: SiiStatus;
+  /** AAAA-MM en hora de Chile */
+  currentMonth: string;
 }) {
   const [purchases, setPurchases] = useState(initialPurchases);
   const [filter, setFilter] = useState<PurchaseAssignment>("PENDIENTE");
@@ -92,6 +99,13 @@ export function PurchasesClient({
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** Lo último que informó el servidor al actualizar; si no, lo de la página */
+  const [syncedStatus, setSyncedStatus] = useState<SiiStatus | null>(null);
+  const sii = syncedStatus ?? siiStatus;
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncMonth, setSyncMonth] = useState(currentMonth);
+  const [syncing, setSyncing] = useState(false);
+  const autoStarted = useRef(false);
 
   const projectById = useMemo(
     () => new Map(projects.map((p) => [p.id, p])),
@@ -160,6 +174,74 @@ export function PurchasesClient({
     });
   }
 
+  function showImport(created: number, existing: number, linked: number, errors: string[]) {
+    const parts = [
+      count(created, "compra nueva", "compras nuevas"),
+      existing > 0 ? count(existing, "ya estaba", "ya estaban") : null,
+      linked > 0
+        ? `${count(linked, "se enlazó", "se enlazaron")} con gastos que ya tenías anotados`
+        : null,
+    ].filter(Boolean);
+    setReport({
+      ok: created + existing > 0,
+      text:
+        created + existing > 0
+          ? parts.join(" · ")
+          : "No se importó ninguna compra",
+      errors,
+    });
+    if (created > linked) setFilter("PENDIENTE");
+  }
+
+  /** Sin mes es la actualización automática: solo avisa si trajo algo. */
+  async function syncSii(targetMonth?: string) {
+    setSyncing(true);
+    if (targetMonth) setReport(null);
+    try {
+      const res = await fetch("/api/purchases/sii-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month: targetMonth }),
+      });
+      const json = (await res.json().catch(() => ({}))) as ImportResponse & {
+        status?: SiiStatus;
+      };
+      if (json.status) setSyncedStatus(json.status);
+      if (json.purchases) {
+        merge(json.purchases);
+        const created = json.purchases.length;
+        const existing = json.alreadyThere ?? 0;
+        if (targetMonth && created + existing === 0 && !json.errors?.length) {
+          setReport({
+            ok: true,
+            text: `El SII no tiene compras en ${monthLabel(targetMonth).toLowerCase()}`,
+            errors: [],
+          });
+        } else if (targetMonth || created > 0) {
+          showImport(created, existing, json.linked ?? 0, json.errors ?? []);
+        }
+      } else if (targetMonth) {
+        setReport({
+          ok: false,
+          text: json.error ?? "No se pudo consultar el SII",
+          errors: [],
+        });
+      }
+    } catch {
+      if (targetMonth) {
+        setReport({ ok: false, text: "Error de red", errors: [] });
+      }
+    }
+    setSyncing(false);
+  }
+
+  const autoSync = useEffectEvent(() => void syncSii());
+  useEffect(() => {
+    if (!siiStatus.due || autoStarted.current) return;
+    autoStarted.current = true;
+    autoSync();
+  }, [siiStatus.due]);
+
   async function importFiles(files: File[]) {
     if (files.length === 0) return;
     setImporting(true);
@@ -195,24 +277,7 @@ export function PurchasesClient({
     }
     setImporting(false);
     if (fileRef.current) fileRef.current.value = "";
-    const parts = [
-      count(created, "compra nueva", "compras nuevas"),
-      existing > 0
-        ? count(existing, "ya estaba", "ya estaban")
-        : null,
-      linked > 0
-        ? `${count(linked, "se enlazó", "se enlazaron")} con gastos que ya tenías anotados`
-        : null,
-    ].filter(Boolean);
-    setReport({
-      ok: created + existing > 0,
-      text:
-        created + existing > 0
-          ? parts.join(" · ")
-          : "No se importó ninguna compra",
-      errors,
-    });
-    if (created > linked) setFilter("PENDIENTE");
+    showImport(created, existing, linked, errors);
   }
 
   async function confirmDelete() {
@@ -326,6 +391,10 @@ export function PurchasesClient({
     );
   }
 
+  const syncMonths = [currentMonth];
+  while (syncMonths.length < 12) {
+    syncMonths.push(previousMonth(syncMonths[syncMonths.length - 1]));
+  }
   const showDestination = filter === "PROYECTO" || filter === "GENERAL";
 
   return (
@@ -396,6 +465,59 @@ export function PurchasesClient({
           {error}
         </p>
       ) : null}
+      {sii.lastError && !report ? (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          SII: {sii.lastError}
+        </p>
+      ) : null}
+      {syncOpen ? (
+        <PurchaseModal
+          title="Actualizar desde el SII"
+          onClose={() => setSyncOpen(false)}
+        >
+          <form
+            className="mt-4 space-y-4 text-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSyncOpen(false);
+              void syncSii(syncMonth);
+            }}
+          >
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-muted-strong">
+                Mes
+              </span>
+              <select
+                value={syncMonth}
+                onChange={(e) => setSyncMonth(e.target.value)}
+                className={FIELD}
+              >
+                {syncMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {monthLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-muted">
+              Usa una consulta de tu plan. Este mes llevas {sii.used} de{" "}
+              {sii.monthlyLimit}.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSyncOpen(false)}
+                className={SECONDARY_BUTTON}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className={PRIMARY_BUTTON}>
+                Actualizar
+              </button>
+            </div>
+          </form>
+        </PurchaseModal>
+      ) : null}
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
@@ -442,10 +564,24 @@ export function PurchasesClient({
             type="button"
             disabled={importing}
             onClick={() => fileRef.current?.click()}
-            className={PRIMARY_BUTTON}
+            className={sii.configured ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
-            {importing ? "Importando…" : "Importar del SII"}
+            {importing
+              ? "Importando…"
+              : sii.configured
+                ? "Importar archivo"
+                : "Importar del SII"}
           </button>
+          {sii.configured ? (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => setSyncOpen(true)}
+              className={`sm:ml-auto ${PRIMARY_BUTTON}`}
+            >
+              {syncing ? "Consultando el SII…" : "Actualizar desde el SII"}
+            </button>
+          ) : null}
         </div>
 
         {selection.length > 0 ? (

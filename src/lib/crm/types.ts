@@ -229,6 +229,54 @@ export type PurchaseOrder = {
   updatedAt: Date;
 };
 
+/**
+ * Compra de la empresa: importada del Registro de Compras del SII o anotada a
+ * mano (boletas). Se asigna a un proyecto (crea un gasto ahí) o a gasto general.
+ */
+export type PurchaseSource = "SII" | "MANUAL";
+export type PurchaseAssignment =
+  | "PENDIENTE"
+  | "PROYECTO"
+  | "GENERAL"
+  | "DESCARTADA";
+
+export type GeneralExpenseCategory =
+  | "ARRIENDO_SERVICIOS"
+  | "HERRAMIENTAS"
+  | "VEHICULOS"
+  | "OFICINA"
+  | "SOFTWARE"
+  | "MARKETING"
+  | "SERVICIOS_PROFESIONALES"
+  | "OTROS";
+
+export type Purchase = {
+  id: string;
+  source: PurchaseSource;
+  /** Código de documento del SII ("33", "61"…), "BHE" u "OTRO" */
+  docType: string;
+  supplierRut: string;
+  supplierName: string;
+  folio: string;
+  issueDate: Date;
+  exemptAmount: number;
+  netAmount: number;
+  vatAmount: number;
+  /** Total del documento, siempre positivo (las notas de crédito restan) */
+  total: number;
+  assignment: PurchaseAssignment;
+  projectId: string | null;
+  /** Gasto del proyecto enlazado a esta compra */
+  expenseId: string | null;
+  /** false = el gasto ya existía y solo se enlazó: al desasignar no se borra */
+  expenseCreated: boolean;
+  projectCategory: ProjectExpenseCategory | null;
+  generalCategory: GeneralExpenseCategory | null;
+  note: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Proveedor de la lista de proveedores (se usa en las órdenes de compra). */
 export type Supplier = {
   id: string;
@@ -542,7 +590,13 @@ export type AuditAction =
   | "WORK_EXECUTION_DELETE"
   | "TASK_CREATE"
   | "TASK_UPDATE"
-  | "TASK_DELETE";
+  | "TASK_DELETE"
+  | "PURCHASE_IMPORT"
+  | "PURCHASE_CREATE"
+  | "PURCHASE_UPDATE"
+  | "PURCHASE_DELETE"
+  | "PURCHASE_ASSIGN"
+  | "PURCHASE_UNASSIGN";
 
 export type AuditLog = {
   id: string;

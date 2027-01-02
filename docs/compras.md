@@ -1,0 +1,46 @@
+# Compras
+
+Para qué sirve: juntar todas las compras de la empresa en un lugar y decir de qué es cada una, de un proyecto o gasto general.
+
+## Qué puedes hacer aquí
+
+- Importar las facturas que aparecen en el Registro de Compras del SII.
+- Agregar a mano lo que no viene en ese archivo, como las boletas.
+- Asignar una compra, o varias juntas, a un proyecto o a gasto general.
+- Descartar lo que no corresponde, por ejemplo una compra personal.
+
+## Cómo se importa
+
+1. En el SII, entra a **Registro de Compras y Ventas** y elige el mes.
+2. Abre **Compras** y descarga el detalle (un archivo CSV).
+3. En el CRM, entra a **Compras**, toca **Importar del SII** y elige el archivo. Puedes elegir varios meses a la vez.
+
+Importar el mismo mes dos veces no duplica nada ni cambia lo ya asignado.
+
+## Cómo se asigna
+
+- **Proyecto:** la compra queda como gasto del proyecto y se ve en su ficha, en el panel lateral y en Finanzas. Si el proyecto tenía una orden de compra pendiente, se puede cerrar con esa factura.
+- **Gasto general:** arriendo, herramientas, software y otros. El total se ve en Finanzas.
+- **Descartar:** no se cuenta como gasto.
+
+También se puede hacer al revés: en un proyecto, **Traer desde Compras** muestra lo que está por asignar.
+
+## Reglas que hay que respetar
+
+- El gasto se registra por el **total con IVA** de la factura.
+- Las notas de crédito restan.
+- Solo reciben compras los proyectos aprobados o en ejecución con presupuesto aprobado.
+- Si alguien ya había anotado la factura a mano, con el mismo número y monto, la importación la enlaza en vez de sumarla de nuevo.
+- Al dejar una compra por asignar, su gasto sale del proyecto. Al eliminar el gasto en el proyecto, la compra vuelve a **Por asignar**.
+- Las compras del SII no se editan ni se eliminan. Las agregadas a mano sí, mientras estén por asignar.
+- Cada asignación a un proyecto queda en su historial de cambios.
+
+## Errores frecuentes
+
+- **"Este archivo es de ventas"**: se descargó la pestaña Ventas en vez de Compras.
+- **"No reconozco las columnas"**: se descargó el resumen o se modificó el archivo. Descarga el detalle y súbelo sin abrirlo en Excel.
+- **"El proyecto ya tiene un gasto con ese número"**: revisa si es la misma compra con otro monto antes de asignarla igual.
+
+## Qué no trae el archivo del SII
+
+Las boletas comunes, los productos comprados y la sucursal. El archivo trae proveedor, RUT, número, fecha, neto, IVA y total.

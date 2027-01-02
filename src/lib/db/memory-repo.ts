@@ -18,6 +18,7 @@ import type {
   MaterialUnit,
   PipelineStage,
   Project,
+  Purchase,
   PurchaseOrder,
   Supplier,
   SupplierPrice,
@@ -63,6 +64,11 @@ import {
   sortMaterialCategories,
 } from "@/lib/crm/material-categories";
 import { buildEntityCode } from "@/lib/crm/project-codes";
+import {
+  UNASSIGNED_PURCHASE,
+  type PurchaseInput,
+  type PurchasePatch,
+} from "@/lib/crm/purchases";
 import { sanitizeChileAddress } from "@/lib/crm/chile-address";
 import { quoteCostsFromLines } from "@/lib/crm/quote-summary";
 
@@ -78,6 +84,7 @@ type StoreShape = {
   projectPayments: ProjectPayment[];
   purchaseOrders: PurchaseOrder[];
   purchaseOrderValue: number;
+  purchases: Purchase[];
   suppliers: Supplier[];
   supplierPrices: SupplierPrice[];
   roofDrafts: RoofDraft[];
@@ -135,6 +142,7 @@ function emptyStore(): StoreShape {
     projectPayments: [],
     purchaseOrders: [],
     purchaseOrderValue: 0,
+    purchases: [],
     suppliers: [],
     supplierPrices: [],
     roofDrafts: [],
@@ -267,6 +275,12 @@ async function load(): Promise<StoreShape> {
       paymentDate: new Date(p.paymentDate ?? p.createdAt),
       method: p.method ?? "TRANSFERENCIA",
       description: String(p.description ?? ""),
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt ?? p.createdAt),
+    }));
+    parsed.purchases = (parsed.purchases ?? []).map((p) => ({
+      ...p,
+      issueDate: new Date(p.issueDate),
       createdAt: new Date(p.createdAt),
       updatedAt: new Date(p.updatedAt ?? p.createdAt),
     }));
@@ -799,6 +813,12 @@ export async function hardDeleteProject(id: string): Promise<void> {
   );
   store.purchaseOrders = store.purchaseOrders.filter(
     (o) => o.projectId !== id,
+  );
+  // Las compras son de la empresa: quedan, pero vuelven a estar por asignar.
+  store.purchases = store.purchases.map((p) =>
+    p.projectId === id
+      ? { ...p, ...UNASSIGNED_PURCHASE, updatedAt: new Date() }
+      : p,
   );
   store.workExecutions = store.workExecutions.filter(
     (e) => e.projectId !== id,
@@ -2624,5 +2644,60 @@ export async function updateTask(
 export async function deleteTask(id: string): Promise<void> {
   const store = await load();
   store.tasks = store.tasks.filter((t) => t.id !== id);
+  await save(store);
+}
+
+export async function listPurchases(): Promise<Purchase[]> {
+  const store = await load();
+  return store.purchases
+    .map((p) => ({ ...p }))
+    .sort((a, b) => b.issueDate.getTime() - a.issueDate.getTime());
+}
+
+export async function getPurchaseById(id: string): Promise<Purchase | null> {
+  const store = await load();
+  const found = store.purchases.find((p) => p.id === id);
+  return found ? { ...found } : null;
+}
+
+export async function findPurchaseByExpenseId(
+  expenseId: string,
+): Promise<Purchase | null> {
+  const store = await load();
+  const found = store.purchases.find((p) => p.expenseId === expenseId);
+  return found ? { ...found } : null;
+}
+
+/** Crea las compras que aún no existen; nunca pisa las ya guardadas. */
+export async function createPurchases(
+  inputs: PurchaseInput[],
+): Promise<Purchase[]> {
+  const store = await load();
+  const known = new Set(store.purchases.map((p) => p.id));
+  const now = new Date();
+  const created = inputs
+    .filter((p) => !known.has(p.id))
+    .map((p): Purchase => ({ ...p, createdAt: now, updatedAt: now }));
+  store.purchases.push(...created);
+  await save(store);
+  return created.map((p) => ({ ...p }));
+}
+
+export async function updatePurchase(
+  id: string,
+  data: PurchasePatch,
+): Promise<Purchase> {
+  const store = await load();
+  const index = store.purchases.findIndex((p) => p.id === id);
+  if (index < 0) throw new Error("Purchase not found");
+  const next = { ...store.purchases[index], ...data, updatedAt: new Date() };
+  store.purchases[index] = next;
+  await save(store);
+  return { ...next };
+}
+
+export async function deletePurchase(id: string): Promise<void> {
+  const store = await load();
+  store.purchases = store.purchases.filter((p) => p.id !== id);
   await save(store);
 }

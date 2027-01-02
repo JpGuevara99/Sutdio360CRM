@@ -17,6 +17,7 @@ No es un manual de programación. El código vive en `src/`. Aquí se explica el
 | [Tareas](./tareas.md) | Equipo | Listo |
 | Clientes (alta, ficha, combinar) | Equipo | Pendiente |
 | Cotizador (crear, clonar, PDF, Drive) | Equipo | Pendiente |
+| [Compras (importar del SII)](./compras.md) | Equipo | Listo |
 | Materiales | Equipo | Pendiente |
 | [Smart Optimizer (medición de techos)](./smart-optimizer.md) | Equipo | Listo |
 | Nuevo lead / proyecto | Equipo | Pendiente |

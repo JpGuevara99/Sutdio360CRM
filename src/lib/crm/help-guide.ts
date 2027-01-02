@@ -82,6 +82,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    title: "Compras",
+    href: "/compras",
+    steps: [
+      "Descarga del SII el detalle del Registro de Compras de un mes y súbelo con Importar del SII. Repetirlo no duplica nada.",
+      "Asigna cada compra a un proyecto, y queda como gasto ahí, o a gasto general de la empresa.",
+      "Las boletas no vienen en el archivo del SII: anótalas con Agregar compra.",
+    ],
+  },
+  {
     title: "Proveedores",
     href: "/proveedores",
     steps: [

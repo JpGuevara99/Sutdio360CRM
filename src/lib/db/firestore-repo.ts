@@ -26,6 +26,7 @@ import type {
   ExpenseAttachment,
   ProjectExpense,
   ProjectExpenseCategory,
+  Purchase,
   ProjectPayment,
   ProjectPaymentMethod,
   Supplier,
@@ -75,6 +76,11 @@ import {
   sortMaterialCategories,
 } from "@/lib/crm/material-categories";
 import { buildEntityCode } from "@/lib/crm/project-codes";
+import {
+  UNASSIGNED_PURCHASE,
+  type PurchaseInput,
+  type PurchasePatch,
+} from "@/lib/crm/purchases";
 import { sanitizeChileAddress } from "@/lib/crm/chile-address";
 import { quoteCostsFromLines } from "@/lib/crm/quote-summary";
 import { cachedRead, invalidateQueryCache } from "@/lib/db/query-cache";
@@ -1346,6 +1352,15 @@ export async function hardDeleteProject(id: string): Promise<void> {
       .where("projectId", "==", id)
       .get();
     for (const doc of snap.docs) batch.delete(doc.ref);
+  }
+
+  // Las compras son de la empresa: quedan, pero vuelven a estar por asignar.
+  const purchases = await db
+    .collection("purchases")
+    .where("projectId", "==", id)
+    .get();
+  for (const doc of purchases.docs) {
+    batch.update(doc.ref, { ...UNASSIGNED_PURCHASE, updatedAt: new Date() });
   }
 
   batch.delete(db.collection("projects").doc(id));
@@ -3297,4 +3312,93 @@ export async function updateTask(
 
 export async function deleteTask(id: string): Promise<void> {
   await getAdminDb().collection("tasks").doc(id).delete();
+}
+
+function mapPurchase(id: string, data: DocumentData): Purchase {
+  return {
+    id,
+    source: data.source === "MANUAL" ? "MANUAL" : "SII",
+    docType: String(data.docType ?? "OTRO"),
+    supplierRut: String(data.supplierRut ?? ""),
+    supplierName: String(data.supplierName ?? ""),
+    folio: String(data.folio ?? ""),
+    issueDate: toDate(data.issueDate ?? data.createdAt),
+    exemptAmount: Number(data.exemptAmount ?? 0),
+    netAmount: Number(data.netAmount ?? 0),
+    vatAmount: Number(data.vatAmount ?? 0),
+    total: Number(data.total ?? 0),
+    assignment: data.assignment ?? "PENDIENTE",
+    projectId: data.projectId ?? null,
+    expenseId: data.expenseId ?? null,
+    expenseCreated: Boolean(data.expenseCreated),
+    projectCategory: data.projectCategory ?? null,
+    generalCategory: data.generalCategory ?? null,
+    note: String(data.note ?? ""),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt ?? data.createdAt),
+  };
+}
+
+export async function listPurchases(): Promise<Purchase[]> {
+  const docs = await readCollection("purchases");
+  return docs
+    .map((d) => mapPurchase(d.id, d.data))
+    .sort((a, b) => b.issueDate.getTime() - a.issueDate.getTime());
+}
+
+export async function getPurchaseById(id: string): Promise<Purchase | null> {
+  const snap = await getAdminDb().collection("purchases").doc(id).get();
+  return snap.exists ? mapPurchase(snap.id, snap.data()!) : null;
+}
+
+export async function findPurchaseByExpenseId(
+  expenseId: string,
+): Promise<Purchase | null> {
+  const snap = await getAdminDb()
+    .collection("purchases")
+    .where("expenseId", "==", expenseId)
+    .limit(1)
+    .get();
+  const doc = snap.docs[0];
+  return doc ? mapPurchase(doc.id, doc.data()) : null;
+}
+
+/**
+ * Crea las compras que aún no existen. El id identifica al documento
+ * tributario, así que reimportar un archivo nunca pisa lo ya asignado.
+ */
+export async function createPurchases(
+  inputs: PurchaseInput[],
+): Promise<Purchase[]> {
+  const db = getAdminDb();
+  const created: Purchase[] = [];
+  for (let i = 0; i < inputs.length; i += 300) {
+    const chunk = inputs.slice(i, i + 300);
+    const refs = chunk.map((p) => db.collection("purchases").doc(p.id));
+    const snaps = await db.getAll(...refs);
+    const batch = db.batch();
+    const fresh = chunk.filter((_, index) => !snaps[index].exists);
+    const now = new Date();
+    for (const { id, ...data } of fresh) {
+      const payload = { ...data, createdAt: now, updatedAt: now };
+      batch.create(db.collection("purchases").doc(id), payload);
+      created.push(mapPurchase(id, payload));
+    }
+    if (fresh.length > 0) await batch.commit();
+  }
+  return created;
+}
+
+export async function updatePurchase(
+  id: string,
+  data: PurchasePatch,
+): Promise<Purchase> {
+  const ref = getAdminDb().collection("purchases").doc(id);
+  await ref.update(stripUndefined({ ...data, updatedAt: new Date() }));
+  const fresh = await ref.get();
+  return mapPurchase(fresh.id, fresh.data()!);
+}
+
+export async function deletePurchase(id: string): Promise<void> {
+  await getAdminDb().collection("purchases").doc(id).delete();
 }

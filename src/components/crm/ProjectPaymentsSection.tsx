@@ -33,7 +33,7 @@ function emptyForm(): FormState {
 }
 
 /**
- * Pagos (abonos) del cliente: pie, cuotas, saldo final. Cada pago suma a lo
+ * Pagos (abonos) del cliente: anticipo, cuotas, saldo final. Cada pago suma a lo
  * realmente disponible del proyecto y descuenta de la deuda del cliente.
  * Se usa en la ficha, en el panel lateral del Kanban y en Gastos.
  */
@@ -183,7 +183,7 @@ export function ProjectPaymentsSection({
 
       {payments.length === 0 ? (
         <p className="text-sm text-muted">
-          Aún no hay pagos registrados. Registra el pie o la primera cuota
+          Aún no hay pagos registrados. Registra el anticipo o la primera cuota
           cuando el cliente pague.
         </p>
       ) : (
@@ -264,8 +264,9 @@ export function ProjectPaymentsSection({
               {editing ? "Editar pago del cliente" : "Registrar pago del cliente"}
             </h3>
             <p className="mt-1 text-xs text-muted">
-              Lo que el cliente pagó de verdad: pie, cuota o saldo final. Suma a
-              lo disponible del proyecto y baja su deuda.
+              Lo que el cliente pagó de verdad: anticipo, cuota, saldo
+              final o pago total. Suma a lo disponible del proyecto y baja su
+              deuda.
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
@@ -335,15 +336,16 @@ export function ProjectPaymentsSection({
                     setForm((f) => ({ ...f, description: e.target.value }))
                   }
                   list="project-payment-concepts"
-                  placeholder="Pie inicial, Cuota 2…"
+                  placeholder="Anticipo, Cuota 2…"
                   maxLength={300}
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary"
                 />
                 <datalist id="project-payment-concepts">
-                  <option value="Pie inicial" />
+                  <option value="Anticipo" />
                   <option value="Cuota" />
                   <option value="Estado de pago" />
                   <option value="Saldo final" />
+                  <option value="Pago total" />
                 </datalist>
               </label>
             </div>

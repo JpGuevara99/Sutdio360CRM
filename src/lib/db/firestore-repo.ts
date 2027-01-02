@@ -464,7 +464,7 @@ export async function getProjectExpenseById(
   return mapProjectExpense(snap.id, snap.data()!);
 }
 
-function mapProjectPayment(id: string, data: DocumentData): ProjectPayment {
+export function mapProjectPayment(id: string, data: DocumentData): ProjectPayment {
   return {
     id,
     projectId: data.projectId,

@@ -3,8 +3,7 @@
  * oculto, así un bloque nuevo aparece para todos.
  */
 export const DASHBOARD_BLOCKS = [
-  { id: "intro", label: "Texto de introducción" },
-  { id: "sync", label: "Botones de sincronización" },
+  { id: "sync", label: "Botón de sincronización" },
   { id: "stats", label: "Tarjetas de resumen" },
   { id: "tasks", label: "Tareas" },
   { id: "calendar", label: "Mini calendario" },

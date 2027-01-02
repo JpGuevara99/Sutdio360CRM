@@ -10,7 +10,9 @@ import { DashboardTasks } from "@/components/crm/DashboardTasks";
 import { SlidersIcon } from "@/components/crm/LineIcons";
 import type { OptimizerProjectOption } from "@/components/crm/ProjectPicker";
 import { StatusBadge } from "@/components/crm/StatusBadge";
-import { SyncButtons } from "@/components/crm/SyncButtons";
+import { PageBody } from "@/components/crm/PageBody";
+import { SyncButton } from "@/components/crm/SyncButton";
+import { TopBar } from "@/components/crm/TopBar";
 import {
   DASHBOARD_SEGMENT_LABELS,
   formatDashboardAmount,
@@ -71,6 +73,7 @@ export function DashboardClient({
     () => new Set(initialHidden),
   );
   const [customizing, setCustomizing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [prefsError, setPrefsError] = useState<string | null>(null);
   const closeCustomize = useCallback(() => setCustomizing(false), []);
   // De a uno y en orden: el último cambio es el que queda guardado.
@@ -169,283 +172,298 @@ export function DashboardClient({
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <p className="min-w-64 max-w-xl flex-1 text-sm text-muted empty:hidden">
-          {shows("intro")
-            ? "Visitas, reservas y semáforo comercial de cotizaciones (enviado / aceptado / rechazado) con montos según reglas de última cotización."
-            : null}
-          {!usingFirestore ? (
-            <span className="mt-1 block text-warning">
-              Modo local: datos en archivo (sin Firestore).
-            </span>
-          ) : null}
-        </p>
-        <div className="flex flex-wrap items-start gap-2 sm:ml-auto sm:justify-end">
-          <SyncButtons hidden={!shows("sync")} />
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setCustomizing(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-sm text-muted-strong hover:bg-surface-muted"
-          >
-            <SlidersIcon />
-            Personalizar
-          </button>
-        </div>
-      </div>
-
-      {hidden.size === DASHBOARD_BLOCKS.length ? (
-        <p className="py-10 text-center text-sm text-muted">
-          Todo está oculto. Elige qué ver en Personalizar.
-        </p>
-      ) : null}
-
-      {shows("stats") ? (
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard label="Visitas hoy" value={metrics.visitsToday} />
-          <StatCard label="Proyectos reservados" value={metrics.reservados} />
-          <StatCard
-            label="Enviados"
-            value={metrics.segments.SENT.count}
-            accent="amber"
-            sub={formatDashboardAmount(metrics.segments.SENT.amount)}
-            onClick={() => setListSegment("SENT")}
-            active={listSegment === "SENT"}
-          />
-          <StatCard
-            label="Aceptados"
-            value={metrics.segments.ACCEPTED.count}
-            accent="green"
-            sub={formatDashboardAmount(metrics.segments.ACCEPTED.amount)}
-            onClick={() => setListSegment("ACCEPTED")}
-            active={listSegment === "ACCEPTED"}
-          />
-          <StatCard
-            label="Rechazados"
-            value={metrics.segments.REJECTED.count}
-            accent="red"
-            sub={formatDashboardAmount(metrics.segments.REJECTED.amount)}
-            onClick={() => setListSegment("REJECTED")}
-            active={listSegment === "REJECTED"}
-          />
-        </section>
-      ) : null}
-
-      <DashboardTasks
-        today={today}
-        initialTasks={initialTasks}
-        projects={projects}
-        clients={clients}
-        showList={shows("tasks")}
-        showCalendar={shows("calendar")}
-      />
-
-      {shows("filters") ? (
-        <section className="rounded-xl border border-border bg-surface p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Desde">
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
-              />
-            </Field>
-            <Field label="Hasta">
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
-              />
-            </Field>
-            <Field label="Segmento (gráficos)">
-              <select
-                value={segment}
-                onChange={(e) =>
-                  setSegment(e.target.value as DashboardSegment | "ALL")
-                }
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
-              >
-                <option value="ALL">Todos</option>
-                <option value="SENT">Enviados</option>
-                <option value="ACCEPTED">Aceptados</option>
-                <option value="REJECTED">Rechazados</option>
-              </select>
-            </Field>
-            <Field label="Monto mín.">
-              <input
-                type="number"
-                inputMode="numeric"
-                value={amountMin}
-                onChange={(e) => setAmountMin(e.target.value)}
-                placeholder="0"
-                className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
-              />
-            </Field>
-            <Field label="Monto máx.">
-              <input
-                type="number"
-                inputMode="numeric"
-                value={amountMax}
-                onChange={(e) => setAmountMax(e.target.value)}
-                placeholder="—"
-                className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
-              />
-            </Field>
+    <>
+      <TopBar
+        title="Dashboard CRM"
+        actions={
+          <>
+            <SyncButton hidden={!shows("sync")} onError={setSyncError} />
             <button
               type="button"
-              disabled={loading}
-              onClick={() => void load()}
-              className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+              aria-haspopup="dialog"
+              aria-label="Personalizar"
+              title="Personalizar el dashboard"
+              onClick={() => setCustomizing(true)}
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface text-sm font-medium text-muted-strong transition hover:bg-hover hover:text-primary-text sm:px-4"
             >
-              {loading ? "Actualizando…" : "Aplicar"}
+              <SlidersIcon size={16} />
+              <span className="hidden sm:inline">Personalizar</span>
             </button>
-          </div>
-          {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-        </section>
-      ) : null}
+          </>
+        }
+      />
+      <PageBody>
+        <div className="flex flex-col gap-6">
+          {syncError ? (
+            <p role="alert" className="text-sm text-danger">
+              {syncError}
+            </p>
+          ) : null}
+          {!usingFirestore ? (
+            <p className="text-sm text-warning">
+              Modo local: datos en archivo (sin Firestore).
+            </p>
+          ) : null}
 
-      <div className="grid gap-4 empty:hidden xl:grid-cols-2">
-        {shows("quotes") ? (
-          <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface xl:only:col-span-2">
-            <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
-              <div>
-                <h2 className="text-base font-semibold text-foreground">
-                  {DASHBOARD_SEGMENT_LABELS[listSegment]}{" "}
-                  <span className="font-normal text-muted">
-                    ({metrics.segments[listSegment].count})
-                  </span>
-                </h2>
-                <p className="text-sm text-muted">
-                  Total{" "}
-                  <span className="font-medium tabular-nums text-muted-strong">
-                    {formatDashboardAmount(
-                      metrics.segments[listSegment].amount,
-                    )}
-                  </span>
-                </p>
+          {hidden.size === DASHBOARD_BLOCKS.length ? (
+            <p className="py-10 text-center text-sm text-muted">
+              Todo está oculto. Elige qué ver en Personalizar.
+            </p>
+          ) : null}
+
+          {shows("stats") ? (
+            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <StatCard label="Visitas hoy" value={metrics.visitsToday} />
+              <StatCard
+                label="Proyectos reservados"
+                value={metrics.reservados}
+              />
+              <StatCard
+                label="Enviados"
+                value={metrics.segments.SENT.count}
+                accent="amber"
+                sub={formatDashboardAmount(metrics.segments.SENT.amount)}
+                onClick={() => setListSegment("SENT")}
+                active={listSegment === "SENT"}
+              />
+              <StatCard
+                label="Aceptados"
+                value={metrics.segments.ACCEPTED.count}
+                accent="green"
+                sub={formatDashboardAmount(metrics.segments.ACCEPTED.amount)}
+                onClick={() => setListSegment("ACCEPTED")}
+                active={listSegment === "ACCEPTED"}
+              />
+              <StatCard
+                label="Rechazados"
+                value={metrics.segments.REJECTED.count}
+                accent="red"
+                sub={formatDashboardAmount(metrics.segments.REJECTED.amount)}
+                onClick={() => setListSegment("REJECTED")}
+                active={listSegment === "REJECTED"}
+              />
+            </section>
+          ) : null}
+
+          <DashboardTasks
+            today={today}
+            initialTasks={initialTasks}
+            projects={projects}
+            clients={clients}
+            showList={shows("tasks")}
+            showCalendar={shows("calendar")}
+          />
+
+          {shows("filters") ? (
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label="Desde">
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                    className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
+                  />
+                </Field>
+                <Field label="Hasta">
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                    className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
+                  />
+                </Field>
+                <Field label="Segmento (gráficos)">
+                  <select
+                    value={segment}
+                    onChange={(e) =>
+                      setSegment(e.target.value as DashboardSegment | "ALL")
+                    }
+                    className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
+                  >
+                    <option value="ALL">Todos</option>
+                    <option value="SENT">Enviados</option>
+                    <option value="ACCEPTED">Aceptados</option>
+                    <option value="REJECTED">Rechazados</option>
+                  </select>
+                </Field>
+                <Field label="Monto mín.">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={amountMin}
+                    onChange={(e) => setAmountMin(e.target.value)}
+                    placeholder="0"
+                    className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
+                  />
+                </Field>
+                <Field label="Monto máx.">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={amountMax}
+                    onChange={(e) => setAmountMax(e.target.value)}
+                    placeholder="—"
+                    className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm"
+                  />
+                </Field>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void load()}
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+                >
+                  {loading ? "Actualizando…" : "Aplicar"}
+                </button>
               </div>
-              <SegmentTabs value={listSegment} onChange={setListSegment} />
-            </div>
-            <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
-              {listItems.length === 0 ? (
-                <li className="px-5 py-10 text-sm text-muted">
-                  Sin cotizaciones en este segmento para los filtros actuales.
-                </li>
-              ) : (
-                listItems.map((item) => (
-                  <li key={item.quoteId}>
-                    <Link
-                      href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
-                      className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
-                    >
-                      <div className="min-w-0">
-                        <p className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-[15px] font-semibold text-foreground">
-                            {item.projectName}
-                          </span>
-                          <EntityCode code={item.projectCode} />
-                        </p>
-                        <p className="mt-0.5 truncate text-sm text-muted">
-                          {item.clientName}
-                          {item.quoteCode
-                            ? ` · Cotización #${item.quoteCode}`
-                            : item.title
-                              ? ` · ${item.title}`
-                              : ""}
-                          {` · ${formatInTimeZone(new Date(item.updatedAt), TZ, "dd MMM yyyy", { locale: es })}`}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-base font-semibold tabular-nums text-foreground">
-                        {formatDashboardAmount(item.amount)}
-                      </p>
-                    </Link>
-                  </li>
-                ))
-              )}
-            </ul>
-          </section>
-        ) : null}
+              {error ? (
+                <p className="mt-2 text-sm text-danger">{error}</p>
+              ) : null}
+            </section>
+          ) : null}
 
-        {shows("recent") ? (
-          <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface xl:only:col-span-2">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
-              <h2 className="text-base font-semibold text-foreground">
-                Proyectos recientes
-              </h2>
-              <Link
-                href="/proyectos"
-                className="text-sm font-medium text-primary-text hover:underline"
-              >
-                Ver todos
-              </Link>
-            </div>
-            <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
-              {data.recentProjects.length === 0 ? (
-                <li className="px-5 py-10 text-sm text-muted">
-                  Aún no hay proyectos.
-                </li>
-              ) : (
-                data.recentProjects.map((project) => (
-                  <li key={project.id}>
-                    <Link
-                      href={`/proyectos/${project.id}`}
-                      className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
-                    >
-                      <div className="min-w-0">
-                        <p className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-[15px] font-semibold text-foreground">
-                            {project.projectName}
-                          </span>
-                          <EntityCode code={project.publicCode} />
-                        </p>
-                        <p className="mt-0.5 truncate text-sm text-muted">
-                          {project.clientName}
-                          {project.visitAt
-                            ? ` · Visita ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm", { locale: es })}`
-                            : ""}
-                        </p>
-                      </div>
-                      <StatusBadge status={project.status} />
-                    </Link>
-                  </li>
-                ))
-              )}
-            </ul>
-          </section>
-        ) : null}
-      </div>
+          <div className="grid gap-4 empty:hidden xl:grid-cols-2">
+            {shows("quotes") ? (
+              <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface xl:only:col-span-2">
+                <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-foreground">
+                      {DASHBOARD_SEGMENT_LABELS[listSegment]}{" "}
+                      <span className="font-normal text-muted">
+                        ({metrics.segments[listSegment].count})
+                      </span>
+                    </h2>
+                    <p className="text-sm text-muted">
+                      Total{" "}
+                      <span className="font-medium tabular-nums text-muted-strong">
+                        {formatDashboardAmount(
+                          metrics.segments[listSegment].amount,
+                        )}
+                      </span>
+                    </p>
+                  </div>
+                  <SegmentTabs value={listSegment} onChange={setListSegment} />
+                </div>
+                <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+                  {listItems.length === 0 ? (
+                    <li className="px-5 py-10 text-sm text-muted">
+                      Sin cotizaciones en este segmento para los filtros
+                      actuales.
+                    </li>
+                  ) : (
+                    listItems.map((item) => (
+                      <li key={item.quoteId}>
+                        <Link
+                          href={`/proyectos/${item.projectId}/cotizador/${item.quoteId}?from=cotizador`}
+                          className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                        >
+                          <div className="min-w-0">
+                            <p className="flex min-w-0 items-center gap-2">
+                              <span className="truncate text-[15px] font-semibold text-foreground">
+                                {item.projectName}
+                              </span>
+                              <EntityCode code={item.projectCode} />
+                            </p>
+                            <p className="mt-0.5 truncate text-sm text-muted">
+                              {item.clientName}
+                              {item.quoteCode
+                                ? ` · Cotización #${item.quoteCode}`
+                                : item.title
+                                  ? ` · ${item.title}`
+                                  : ""}
+                              {` · ${formatInTimeZone(new Date(item.updatedAt), TZ, "dd MMM yyyy", { locale: es })}`}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-base font-semibold tabular-nums text-foreground">
+                            {formatDashboardAmount(item.amount)}
+                          </p>
+                        </Link>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </section>
+            ) : null}
 
-      <div className="grid gap-4 empty:hidden lg:grid-cols-2">
-        {shows("weekly") ? (
-          <div className="rounded-xl border border-border bg-surface p-4 lg:only:col-span-2">
-            <h3 className="mb-3 text-sm font-medium text-foreground">
-              Cantidad y monto por semana
-            </h3>
-            <BarChart buckets={metrics.periodBuckets} />
+            {shows("recent") ? (
+              <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface xl:only:col-span-2">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+                  <h2 className="text-base font-semibold text-foreground">
+                    Proyectos recientes
+                  </h2>
+                  <Link
+                    href="/proyectos"
+                    className="text-sm font-medium text-primary-text hover:underline"
+                  >
+                    Ver todos
+                  </Link>
+                </div>
+                <ul className="crm-scroll max-h-[34rem] min-h-[18rem] divide-y divide-border overflow-y-auto">
+                  {data.recentProjects.length === 0 ? (
+                    <li className="px-5 py-10 text-sm text-muted">
+                      Aún no hay proyectos.
+                    </li>
+                  ) : (
+                    data.recentProjects.map((project) => (
+                      <li key={project.id}>
+                        <Link
+                          href={`/proyectos/${project.id}`}
+                          className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-muted"
+                        >
+                          <div className="min-w-0">
+                            <p className="flex min-w-0 items-center gap-2">
+                              <span className="truncate text-[15px] font-semibold text-foreground">
+                                {project.projectName}
+                              </span>
+                              <EntityCode code={project.publicCode} />
+                            </p>
+                            <p className="mt-0.5 truncate text-sm text-muted">
+                              {project.clientName}
+                              {project.visitAt
+                                ? ` · Visita ${formatInTimeZone(new Date(project.visitAt), TZ, "dd MMM yyyy · HH:mm", { locale: es })}`
+                                : ""}
+                            </p>
+                          </div>
+                          <StatusBadge status={project.status} />
+                        </Link>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </section>
+            ) : null}
           </div>
-        ) : null}
-        {shows("mix") ? (
-          <div className="rounded-xl border border-border bg-surface p-4 lg:only:col-span-2">
-            <h3 className="mb-3 text-sm font-medium text-foreground">
-              Mix comercial
-            </h3>
-            <DonutChart slices={donutData} />
-          </div>
-        ) : null}
-      </div>
 
-      {customizing ? (
-        <DashboardCustomizeModal
-          hidden={hidden}
-          error={prefsError}
-          onChange={changeHidden}
-          onClose={closeCustomize}
-        />
-      ) : null}
-    </div>
+          <div className="grid gap-4 empty:hidden lg:grid-cols-2">
+            {shows("weekly") ? (
+              <div className="rounded-xl border border-border bg-surface p-4 lg:only:col-span-2">
+                <h3 className="mb-3 text-sm font-medium text-foreground">
+                  Cantidad y monto por semana
+                </h3>
+                <BarChart buckets={metrics.periodBuckets} />
+              </div>
+            ) : null}
+            {shows("mix") ? (
+              <div className="rounded-xl border border-border bg-surface p-4 lg:only:col-span-2">
+                <h3 className="mb-3 text-sm font-medium text-foreground">
+                  Mix comercial
+                </h3>
+                <DonutChart slices={donutData} />
+              </div>
+            ) : null}
+          </div>
+
+          {customizing ? (
+            <DashboardCustomizeModal
+              hidden={hidden}
+              error={prefsError}
+              onChange={changeHidden}
+              onClose={closeCustomize}
+            />
+          ) : null}
+        </div>
+      </PageBody>
+    </>
   );
 }
 

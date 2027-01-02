@@ -21,6 +21,7 @@ import {
   visibleDays,
   WEEKDAYS,
 } from "@/lib/crm/calendar-days";
+import { SYNC_TASKS_EVENT } from "@/lib/crm/task-events";
 import {
   compareTasks,
   formatTaskDay,
@@ -96,10 +97,13 @@ export function DashboardTasks({
       void runSync();
     };
     const timer = window.setTimeout(runIfDue, 0);
+    const runNow = () => void runSync();
     document.addEventListener("visibilitychange", runIfDue);
+    window.addEventListener(SYNC_TASKS_EVENT, runNow);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", runIfDue);
+      window.removeEventListener(SYNC_TASKS_EVENT, runNow);
     };
   }, [visible, runSync]);
 

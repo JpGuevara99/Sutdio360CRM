@@ -1,12 +1,12 @@
 /**
  * Contenedor de página del CRM.
- * El layout ya fija la ventana (sin scroll de documento); este `<main>`
- * llena el resto bajo el TopBar. Páginas nuevas: usar siempre PageBody.
+ * El layout ya fija la ventana (sin scroll de documento) y desplaza juntos el
+ * TopBar y este `<main>` (PageScroller); solo la barra general queda fija. Páginas nuevas: usar siempre PageBody.
  */
 export function PageBody({
   children,
   className = "",
-  /** Sin scroll en main: el hijo debe ocupar el alto y scrollear por dentro */
+  /** Sin scroll de página: el hijo debe ocupar el alto y scrollear por dentro */
   fill = false,
 }: {
   children: React.ReactNode;

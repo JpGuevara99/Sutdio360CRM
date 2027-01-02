@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/crm/LineIcons";
+import { SwitchRow } from "@/components/crm/SwitchRow";
 import {
   DASHBOARD_BLOCKS,
   type DashboardBlockId,
@@ -74,27 +75,7 @@ export function DashboardCustomizeModal({
             const on = !hidden.has(id);
             return (
               <li key={id}>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
-                  onClick={() => toggle(id)}
-                  className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm"
-                >
-                  <span className={on ? "text-foreground" : "text-muted"}>
-                    {label}
-                  </span>
-                  <span
-                    aria-hidden
-                    className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${
-                      on ? "bg-brand" : "bg-muted/40"
-                    }`}
-                  >
-                    <span
-                      className={`h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`}
-                    />
-                  </span>
-                </button>
+                <SwitchRow label={label} on={on} onToggle={() => toggle(id)} />
               </li>
             );
           })}

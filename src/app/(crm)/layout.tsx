@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Sidebar } from "@/components/crm/Sidebar";
 import { GeneralBar } from "@/components/crm/GeneralBar";
 import { MobileNav } from "@/components/crm/MobileNav";
+import { PageScroller } from "@/components/crm/PageScroller";
 import { NavigationTracker } from "@/components/crm/NavigationTracker";
 import { ClientMatchReviewHost } from "@/components/crm/ClientMatchReviewHost";
 import { requirePageSession } from "@/lib/auth/require-page-session";
@@ -26,7 +27,7 @@ export default async function CrmLayout({
       <Sidebar driveUrl={driveUrl} />
       <div className="crm-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <GeneralBar />
-        {children}
+        <PageScroller>{children}</PageScroller>
       </div>
       <MobileNav driveUrl={driveUrl} />
       <ClientMatchReviewHost />

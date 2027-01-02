@@ -1316,7 +1316,7 @@ export function RoofOptimizerEditor({
       </div>
 
       {/* Celular: costo y guardar siempre visibles mientras se mide */}
-      <div className="sticky -bottom-4 z-20 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
         <button
           type="button"
           onClick={() =>

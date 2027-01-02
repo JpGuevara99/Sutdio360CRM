@@ -22,3 +22,10 @@ export function openTaskHere(taskId: string): boolean {
     }),
   );
 }
+
+/** Pide a la vista de tareas abierta que las traiga de Google ahora. */
+export const SYNC_TASKS_EVENT = "crm:sync-tasks";
+
+export function requestTasksSync() {
+  window.dispatchEvent(new Event(SYNC_TASKS_EVENT));
+}

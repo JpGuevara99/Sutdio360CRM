@@ -11,6 +11,7 @@ import {
   CloseIcon,
   HelpIcon,
 } from "@/components/crm/LineIcons";
+import { PreferencesModal } from "@/components/crm/PreferencesModal";
 import { useNotifications } from "@/components/crm/useNotifications";
 import { confirmNavigation } from "@/lib/crm/nav-history";
 import { NOTIFICATION_GROUPS } from "@/lib/crm/notifications";
@@ -30,6 +31,7 @@ export function GeneralBar() {
   const { user, logout, configured } = useAuth();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   const bar = useRef<HTMLDivElement>(null);
   const {
@@ -67,6 +69,7 @@ export function GeneralBar() {
     };
   }, [panel]);
 
+  const closePreferences = useCallback(() => setPreferencesOpen(false), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
 
   function go(href: string) {
@@ -98,7 +101,7 @@ export function GeneralBar() {
     <>
       <div
         ref={bar}
-        className="print:hidden relative z-40 shrink-0 px-4 pt-3 md:px-6 md:pt-4"
+        className="print:hidden relative z-40 shrink-0 px-4 pb-2 pt-3 md:px-6 md:pt-4"
       >
         <div className="@container md:rounded-2xl md:bg-surface md:p-2.5 md:shadow-card">
           <div className="flex items-center gap-2 @4xl:gap-3">
@@ -170,7 +173,7 @@ export function GeneralBar() {
         {panel === "notifications" ? (
           <section
             aria-label="Notificaciones"
-            className="absolute inset-x-4 top-full mt-2 flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl md:left-auto md:right-6 md:w-[26rem]"
+            className="absolute inset-x-4 top-full flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl md:left-auto md:right-6 md:w-[26rem]"
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold text-foreground">
@@ -285,7 +288,7 @@ export function GeneralBar() {
         {panel === "profile" ? (
           <section
             aria-label="Tu cuenta"
-            className="absolute right-4 top-full mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-xl md:right-6"
+            className="absolute right-4 top-full w-64 rounded-xl border border-border bg-surface p-2 shadow-xl md:right-6"
           >
             <div className="px-3 py-2">
               {user?.displayName ? (
@@ -304,6 +307,16 @@ export function GeneralBar() {
               className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-foreground hover:bg-hover md:hidden"
             >
               Instructivo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPanel(null);
+                setPreferencesOpen(true);
+              }}
+              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-foreground hover:bg-hover"
+            >
+              Preferencias
             </button>
             <button
               type="button"
@@ -356,6 +369,8 @@ export function GeneralBar() {
           ))}
         </div>
       ) : null}
+
+      {preferencesOpen ? <PreferencesModal onClose={closePreferences} /> : null}
 
       {helpOpen ? (
         <HelpModal

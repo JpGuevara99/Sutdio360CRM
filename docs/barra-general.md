@@ -1,6 +1,6 @@
 # Barra general
 
-Para qué sirve: buscar cualquier cosa y ver lo pendiente del día desde todas las páginas del CRM.
+Para qué sirve: buscar cualquier cosa y ver lo pendiente del día desde todas las páginas del CRM. Es lo único que queda fijo arriba: el título de la página se va al bajar.
 
 ## Qué puedes hacer aquí
 

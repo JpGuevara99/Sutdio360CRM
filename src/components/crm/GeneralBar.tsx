@@ -101,7 +101,7 @@ export function GeneralBar() {
     <>
       <div
         ref={bar}
-        className="print:hidden relative z-40 shrink-0 px-4 pt-3 md:px-6 md:pt-4"
+        className="print:hidden relative z-40 shrink-0 px-4 pb-2 pt-3 md:px-6 md:pt-4"
       >
         <div className="@container md:rounded-2xl md:bg-surface md:p-2.5 md:shadow-card">
           <div className="flex items-center gap-2 @4xl:gap-3">
@@ -173,7 +173,7 @@ export function GeneralBar() {
         {panel === "notifications" ? (
           <section
             aria-label="Notificaciones"
-            className="absolute inset-x-4 top-full mt-2 flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl md:left-auto md:right-6 md:w-[26rem]"
+            className="absolute inset-x-4 top-full flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xl md:left-auto md:right-6 md:w-[26rem]"
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold text-foreground">
@@ -288,7 +288,7 @@ export function GeneralBar() {
         {panel === "profile" ? (
           <section
             aria-label="Tu cuenta"
-            className="absolute right-4 top-full mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-xl md:right-6"
+            className="absolute right-4 top-full w-64 rounded-xl border border-border bg-surface p-2 shadow-xl md:right-6"
           >
             <div className="px-3 py-2">
               {user?.displayName ? (

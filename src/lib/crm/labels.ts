@@ -142,3 +142,11 @@ export function formatQty(amount: number): string {
     maximumFractionDigits: 4,
   });
 }
+
+/** Aviso al eliminar un cliente que arrastra proyectos a la papelera */
+export function clientTrashWarning(projectCount: number): string | undefined {
+  if (projectCount <= 0) return undefined;
+  return projectCount === 1
+    ? "Se enviará también su proyecto."
+    : `Se enviarán también sus ${projectCount} proyectos.`;
+}

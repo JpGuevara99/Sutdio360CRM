@@ -20,12 +20,17 @@ function formOf(client: Client) {
 export function ClientEditForm({
   client,
   onSaved,
+  startEditing = false,
+  onCancel,
 }: {
   client: Client;
   onSaved?: (client: Client) => void;
+  /** Abre directo en modo edición (ventana de la lista de clientes) */
+  startEditing?: boolean;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(() => formOf(client));
@@ -93,7 +98,9 @@ export function ClientEditForm({
         if (e.key !== "Escape") return;
         // Solo cancela la edición: no cierra el panel lateral.
         e.stopPropagation();
-        if (!saving) setEditing(false);
+        if (saving) return;
+        setEditing(false);
+        onCancel?.();
       }}
       className="space-y-3"
     >
@@ -103,6 +110,7 @@ export function ClientEditForm({
           value={form.firstName}
           onChange={(v) => setForm((f) => ({ ...f, firstName: v }))}
           required
+          autoFocus={startEditing}
         />
         <Field
           label="Apellido"
@@ -142,6 +150,7 @@ export function ClientEditForm({
             setEditing(false);
             setError(null);
             setForm(formOf(client));
+            onCancel?.();
           }}
           className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-strong hover:bg-surface-muted"
         >
@@ -167,12 +176,14 @@ function Field({
   onChange,
   type = "text",
   required,
+  autoFocus,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
   required?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <label className="block text-sm">
@@ -180,6 +191,7 @@ function Field({
       <input
         type={type}
         required={required}
+        autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded border border-border px-3 py-2 outline-none focus:border-primary"

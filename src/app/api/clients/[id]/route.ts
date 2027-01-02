@@ -102,13 +102,24 @@ export async function DELETE(
   const { id } = await context.params;
 
   try {
-    await trashClient(id);
+    const projects = await trashClient(id);
     await recordAudit({
       action: "CLIENT_TRASH",
       actorEmail: auth.session.email,
       target: id,
       detail: "Cliente y sus proyectos enviados a la papelera",
     });
+    // También en el historial de cada proyecto que se fue con el cliente.
+    await Promise.all(
+      projects.map((project) =>
+        recordAudit({
+          action: "PROJECT_TRASH",
+          actorEmail: auth.session.email,
+          target: project.id,
+          detail: `${project.publicCode}: enviado a la papelera junto con su cliente`,
+        }),
+      ),
+    );
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/clients/[id] failed", error);

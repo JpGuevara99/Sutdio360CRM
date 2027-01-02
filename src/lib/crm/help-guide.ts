@@ -45,7 +45,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     href: "/clientes",
     steps: [
       "Busca un cliente y abre su ficha para ver sus datos y todos sus proyectos.",
-      "Con el lápiz editas sus proyectos sin salir de la ficha.",
+      "Con el lápiz de la lista editas sus datos. Con el basurero lo envías a la papelera junto con sus proyectos (solo administradores).",
+      "En la ficha, el lápiz de cada proyecto lo edita sin salir de ahí.",
     ],
   },
   {

@@ -3,6 +3,7 @@ import { withdrawTasks } from "@/lib/crm/task-sync";
 import { withdrawProjectExecutions } from "@/lib/crm/work-execution-sync";
 import {
   TRASH_RETENTION_DAYS,
+  type Project,
   type TrashedClient,
   type TrashedProject,
 } from "@/lib/crm/types";
@@ -72,11 +73,14 @@ export async function trashProject(projectId: string): Promise<void> {
   await driveTrash(project.driveFolderId);
 }
 
-/** Envía un cliente y todos sus proyectos a la papelera. */
-export async function trashClient(clientId: string): Promise<void> {
+/**
+ * Envía un cliente y todos sus proyectos a la papelera. Devuelve los
+ * proyectos que arrastró.
+ */
+export async function trashClient(clientId: string): Promise<Project[]> {
   const client = await db.getClientById(clientId);
   if (!client) throw new Error("Cliente no encontrado");
-  if (client.deletedAt) return;
+  if (client.deletedAt) return [];
 
   const projects = await db.listProjectsByClientId(clientId);
   const now = new Date();
@@ -93,6 +97,7 @@ export async function trashClient(clientId: string): Promise<void> {
 
   // La carpeta del cliente contiene las de sus proyectos: basta con enviarla
   await driveTrash(client.driveFolderId);
+  return projects;
 }
 
 /** Restaura un proyecto (y su cliente, si también estaba en la papelera). */
@@ -110,23 +115,28 @@ export async function restoreProject(projectId: string): Promise<void> {
   await driveUntrash(project.driveFolderId);
 }
 
-/** Restaura un cliente y los proyectos que arrastró al eliminarlo. */
-export async function restoreClient(clientId: string): Promise<void> {
+/**
+ * Restaura un cliente y los proyectos que arrastró al eliminarlo. Devuelve
+ * esos proyectos.
+ */
+export async function restoreClient(clientId: string): Promise<Project[]> {
   const client = await db.getClientById(clientId);
   if (!client) throw new Error("Cliente no encontrado");
 
   const projects = await db.listProjectsByClientId(clientId, {
     includeDeleted: true,
   });
-  for (const project of projects) {
-    if (project.deletedAt && project.deletedWithClient) {
-      await db.setProjectTrashed(project.id, { deletedAt: null });
-      await driveUntrash(project.driveFolderId);
-    }
+  const restored = projects.filter(
+    (project) => project.deletedAt && project.deletedWithClient,
+  );
+  for (const project of restored) {
+    await db.setProjectTrashed(project.id, { deletedAt: null });
+    await driveUntrash(project.driveFolderId);
   }
 
   await db.setClientTrashed(clientId, null);
   await driveUntrash(client.driveFolderId);
+  return restored;
 }
 
 /** Borra un proyecto para siempre, con su carpeta de Drive. */

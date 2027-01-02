@@ -10,7 +10,7 @@ import { NewProjectButton } from "@/components/crm/NewProjectButton";
 import { TasksSection } from "@/components/crm/TasksSection";
 import { requirePageSession } from "@/lib/auth/require-page-session";
 import { ensureClientDriveFolder } from "@/lib/crm/drive-sync";
-import { clientFullName } from "@/lib/crm/labels";
+import { clientFullName, clientTrashWarning } from "@/lib/crm/labels";
 import { shortEntityCode } from "@/lib/crm/project-codes";
 import { EntityCode } from "@/components/crm/EntityCode";
 import { db } from "@/lib/db";
@@ -137,13 +137,7 @@ export default async function ClientDetailPage({
               kind="client"
               id={client.id}
               label={`${clientFullName(client)} (${shortEntityCode(client.leadCode)})`}
-              extraWarning={
-                client.projectCount > 0
-                  ? `Se enviarán también sus ${client.projectCount} proyecto${
-                      client.projectCount === 1 ? "" : "s"
-                    }.`
-                  : undefined
-              }
+              extraWarning={clientTrashWarning(client.projectCount)}
             />
           </div>
         ) : null}

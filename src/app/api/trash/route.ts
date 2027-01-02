@@ -94,8 +94,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, result });
     }
     if (body.action === "restore") {
-      if (body.kind === "client") await restoreClient(body.id);
-      else await restoreProject(body.id);
+      if (body.kind === "client") {
+        const projects = await restoreClient(body.id);
+        await Promise.all(
+          projects.map((project) =>
+            recordAudit({
+              action: "TRASH_RESTORE",
+              actorEmail,
+              target: project.id,
+              detail: `${project.publicCode}: restaurado junto con su cliente`,
+            }),
+          ),
+        );
+      } else await restoreProject(body.id);
       await recordAudit({
         action: "TRASH_RESTORE",
         actorEmail,

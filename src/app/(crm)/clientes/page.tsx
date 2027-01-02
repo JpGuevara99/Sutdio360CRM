@@ -16,7 +16,7 @@ export default async function ClientsPage() {
       <PageBody fill>
         <ClientsIndexClient
           clients={clients}
-          canMerge={session.role === "ADMIN"}
+          isAdmin={session.role === "ADMIN"}
         />
       </PageBody>
     </>

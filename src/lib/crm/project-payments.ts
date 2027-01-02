@@ -49,7 +49,7 @@ function day(date: Date): string {
   return formatInTimeZone(date, TZ, "dd/MM/yyyy");
 }
 
-/** "$300.000 · Transferencia · 05/12/2026 · Pie inicial" */
+/** "$300.000 · Transferencia · 05/12/2026 · Anticipo" */
 export function describePayment(
   payment: Pick<
     ProjectPayment,

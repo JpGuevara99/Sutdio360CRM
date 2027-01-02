@@ -161,7 +161,7 @@ export type ProjectPaymentMethod =
   | "OTRO";
 
 /**
- * Pago (abono) que el cliente hace sobre un proyecto: pie, cuota, saldo final…
+ * Pago (abono) que el cliente hace sobre un proyecto: anticipo, cuota, saldo final…
  * Lo realmente disponible del proyecto = pagos recibidos − gastos.
  */
 export type ProjectPayment = {
@@ -170,7 +170,7 @@ export type ProjectPayment = {
   amount: number;
   paymentDate: Date;
   method: ProjectPaymentMethod;
-  /** Concepto: "Pie inicial", "Cuota 2", N° de transferencia… */
+  /** Concepto: "Anticipo", "Cuota 2", N° de transferencia… */
   description: string;
   createdAt: Date;
   updatedAt: Date;
